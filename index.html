@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P5-Math-Quest | 香港小學五年級數學闖關大冒險</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body class="text-slate-800 flex flex-col">
+
+  <!-- 頂部導航欄 -->
+  <header class="bg-white/90 backdrop-blur-md border-b-2 border-pink-100 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 cursor-pointer" onclick="goHome()">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white flex items-center justify-center text-xl font-black shadow-md">
+          ⚔️
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-black text-indigo-950 tracking-tight leading-tight">小五數學闖關大冒險</h1>
+          <p class="text-[11px] text-pink-600 font-extrabold hidden sm:block">P5-Math-Quest · 香港小五怪獸討伐 RPG</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <!-- 秘笈筆記快捷按鈕 -->
+        <button type="button" onclick="openCheatSheetModal(true)"
+          class="px-2.5 sm:px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 font-black text-xs sm:text-sm flex items-center gap-1 shadow-xs transition">
+          <span>📖</span>
+          <span>秘笈筆記</span>
+        </button>
+
+        <!-- 金幣顯示 -->
+        <div class="bg-yellow-50 border border-yellow-300 px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-xs" title="討伐怪獸獲得金幣">
+          <span class="text-base">🪙</span>
+          <span id="headerCoins" class="font-black text-yellow-700 text-xs sm:text-sm">0</span>
+        </div>
+
+        <!-- 總星數顯示 -->
+        <div class="bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-xs">
+          <span class="text-base">⭐</span>
+          <span id="headerStars" class="font-black text-indigo-700 text-xs sm:text-sm">0 / 9</span>
+        </div>
+
+        <!-- 音效開關 -->
+        <button type="button" id="soundToggleBtn" onclick="toggleSound()" title="開關遊戲音效"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition text-sm sm:text-base">
+          🔊
+        </button>
+
+        <!-- 教師模式 / 卡帶 JSON 檢視器 -->
+        <button type="button" onclick="openTeacherModal()"
+          class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs transition">
+          <span>⚙️</span>
+          <span class="hidden md:inline">教師卡帶</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-4 py-5 sm:py-7">
+
+    <!-- ==================== 畫面 1：冒險公會大廳 (HUB) ==================== -->
+    <section id="hubView" class="space-y-6 animate-pop">
+      <!-- 勇者狀態與公會橫幅 -->
+      <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-md border-2 border-indigo-100 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
+        <div class="flex items-center gap-4">
+          <div id="heroAvatarDisplay" class="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-tr from-amber-200 via-pink-200 to-indigo-200 border-4 border-white shadow-lg flex items-center justify-center text-4xl sm:text-5xl shrink-0">
+            🦊
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span id="heroRankBadge" class="px-3 py-0.5 rounded-full bg-gradient-to-r from-pink-500 to-indigo-500 text-white text-xs font-black shadow-xs">
+                Lv.1 見習小勇者
+              </span>
+              <span class="text-xs font-bold text-slate-400">收集金幣解鎖新稱號！</span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900">數學王國急需你嘅力量！</h2>
+            <p class="text-slate-600 text-xs sm:text-sm mt-1">先睇「📖 秘笈筆記」學識口訣，再選擇課題卡帶擊敗怪獸！</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full lg:w-auto">
+          <!-- 秘笈筆記卡入口 -->
+          <button type="button" onclick="openCheatSheetModal(true)"
+            class="flex-1 lg:flex-initial px-4 py-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-amber-900 font-extrabold flex items-center justify-center gap-2 transition">
+            <span class="text-2xl">🎨</span>
+            <div class="text-left">
+              <div class="text-sm font-black">可愛秘笈筆記</div>
+              <div class="text-[11px] font-bold text-amber-600">可儲存成溫習圖片</div>
+            </div>
+          </button>
+
+          <!-- 錯題急症室按鈕 -->
+          <button type="button" id="mistakeClinicBtn" onclick="startMistakeClinic()"
+            class="flex-1 lg:flex-initial px-4 py-3.5 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 text-rose-700 font-extrabold flex items-center justify-center gap-2 transition">
+            <span class="text-2xl">🩺</span>
+            <div class="text-left">
+              <div class="text-sm font-black">錯題急症室</div>
+              <div id="mistakeCountLabel" class="text-[11px] font-bold text-rose-500">0 隻怪獸待復仇</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 勇者徽章收集櫃 -->
+      <div class="bg-white/85 rounded-2xl p-4 border border-indigo-100 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs sm:text-sm font-black text-slate-700 flex items-center gap-1.5">
+          <span>🏆</span> 勇者稱號與徽章（隨金幣自動解鎖）：
+        </div>
+        <div id="badgesBar" class="flex flex-wrap items-center gap-2"></div>
+      </div>
+
+      <!-- 課題卡帶列表 -->
+      <div>
+        <div class="flex items-center justify-between mb-3 px-1">
+          <h3 class="text-lg font-black text-slate-800">🗺️ 選擇討伐副本（課題卡帶）</h3>
+          <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">卡帶式模組架構</span>
+        </div>
+
+        <div id="topicCardsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 畫面 2：RPG 怪獸對戰闖關引擎 ==================== -->
+    <section id="quizView" class="hidden space-y-4 animate-pop">
+      <!-- 頂部戰鬥狀態欄 -->
+      <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="goHome()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm flex items-center gap-1 transition">
+          ← 撤退回大廳
+        </button>
+
+        <!-- 關卡進度與時間獎勵條 -->
+        <div class="flex-1 min-w-[160px] max-w-md mx-auto">
+          <div class="flex justify-between text-xs font-black text-slate-600 mb-1">
+            <span id="quizLevelBadge" class="text-indigo-600">第 1 關</span>
+            <span id="speedBonusLabel" class="text-emerald-600">⚡ 速攻獎勵 +50 金幣</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div id="speedTimerBar" class="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-400 rounded-full transition-all duration-200" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openCheatSheetModal(true)" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 font-black text-xs sm:text-sm flex items-center gap-1 transition">
+            📖 睇秘笈
+          </button>
+          <div id="comboBadge" class="hidden px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 text-white font-black text-xs sm:text-sm shadow-sm animate-bounce">
+            🔥 2 連擊!
+          </div>
+        </div>
+      </div>
+
+      <!-- 戰鬥舞台 Arena (勇者 vs 數學怪獸) -->
+      <div id="battleArena" class="bg-gradient-to-b from-indigo-900 via-indigo-800 to-slate-900 text-white rounded-3xl p-4 sm:p-6 shadow-lg border-2 border-indigo-400/40 relative overflow-hidden">
+        <div class="absolute inset-0 opacity-15 pointer-events-none" style="background-image: radial-gradient(#FFF 1.5px, transparent 1.5px); background-size: 26px 26px;"></div>
+
+        <div class="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <!-- 左側：小勇者狀態 -->
+          <div class="md:col-span-4 bg-white/10 backdrop-blur-sm rounded-2xl p-3.5 border border-white/15 flex items-center gap-3">
+            <div id="battleHeroIcon" class="w-14 h-14 rounded-2xl bg-indigo-500/40 border-2 border-indigo-300 flex items-center justify-center text-3xl shrink-0">
+              🦊
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between text-xs font-black">
+                <span class="text-indigo-200 truncate">小五勇者</span>
+                <span id="heroHpText" class="text-emerald-300">HP 100/100</span>
+              </div>
+              <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden mt-1.5 border border-white/20">
+                <div id="heroHpBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-all duration-300" style="width: 100%"></div>
+              </div>
+              <div id="shieldStatusTag" class="hidden mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/30 border border-sky-300 text-sky-200 text-[11px] font-bold">
+                🛡️ 魔法護盾啟動中
+              </div>
+            </div>
+          </div>
+
+          <!-- 中間：VS 與回合進度 -->
+          <div class="md:col-span-4 text-center flex flex-col items-center justify-center">
+            <span id="qNumberTag" class="px-3 py-0.5 rounded-full bg-amber-400 text-slate-900 font-black text-xs mb-1">
+              WAVE 1 / 6
+            </span>
+            <div class="text-2xl sm:text-3xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-pink-300 to-cyan-300">
+              ⚔️ BATTLE ⚔️
+            </div>
+            <div id="mechanicBadge" class="mt-1 text-[11px] font-bold text-indigo-200 bg-white/10 px-2.5 py-0.5 rounded-lg">
+              模式：能量炮對決
+            </div>
+          </div>
+
+          <!-- 右側：數學怪獸 -->
+          <div class="md:col-span-4 bg-white/10 backdrop-blur-sm rounded-2xl p-3.5 border border-white/15 flex items-center gap-3 relative" id="monsterBox">
+            <div id="monsterSprite" class="w-16 h-16 rounded-2xl bg-rose-500/20 border-2 border-rose-300/60 flex items-center justify-center shrink-0 animate-monster overflow-hidden"></div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between text-xs font-black">
+                <span id="monsterName" class="text-rose-200 truncate">數學怪獸</span>
+                <span id="monsterHpText" class="text-rose-300">100%</span>
+              </div>
+              <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden mt-1.5 border border-white/20">
+                <div id="monsterHpBar" class="h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-300" style="width: 100%"></div>
+              </div>
+              <p id="monsterTaunt" class="text-[11px] text-amber-200 mt-1 truncate">「接招吧！」</p>
+            </div>
+            <div id="damageOverlay" class="absolute inset-0 flex items-center justify-center pointer-events-none"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 題目與互動玩法主卡片 -->
+      <div id="questionCard" class="bg-white rounded-3xl p-5 sm:p-7 shadow-md border-2 border-indigo-100 transition-all">
+        <!-- 難度等級徽章 (Level 1 熱身 / Level 2 核心 / Level 3 挑戰) -->
+        <div id="questionDifficultyBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-black mb-2 level-pill-1">
+          Level 1（熱身）
+        </div>
+
+        <!-- 題目敘述 -->
+        <div id="questionText" class="text-lg sm:text-2xl font-black text-slate-900 leading-relaxed"></div>
+
+        <!-- ========== 互動遊戲區 A：約簡斬擊模式 (slash_cancel) ========== -->
+        <div id="slashArena" class="hidden mt-5 bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 rounded-2xl p-4 sm:p-5 border-2 border-indigo-200">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="text-sm font-black text-indigo-900 flex items-center gap-1.5">
+              <span>⚔️</span> 第一步：點擊一對可以互相「約簡」嘅分子同分母氣泡！
+            </div>
+            <span id="slashStatusBadge" class="px-2.5 py-1 rounded-full bg-indigo-600 text-white text-xs font-black">
+              已斬擊：0 / 2 組
+            </span>
+          </div>
+          <div id="slashBubblesContainer" class="flex flex-wrap items-center justify-center gap-3 sm:gap-5 py-3"></div>
+          <p id="slashHelperText" class="text-center text-xs font-bold text-slate-500 mt-1">
+            提示：先點一個「分子氣泡」，再點一個同佢有公因數嘅「分母氣泡」！
+          </p>
+        </div>
+
+        <!-- ========== 互動遊戲區 B：互動分數塗色魔法陣 (grid_paint) ========== -->
+        <div id="paintArena" class="hidden mt-5 bg-emerald-50/70 rounded-2xl p-4 sm:p-5 border-2 border-emerald-200">
+          <div class="flex flex-col md:flex-row items-center gap-5">
+            <div id="interactiveGridSvgWrap" class="shrink-0 bg-white p-3 rounded-2xl border border-emerald-200 shadow-xs"></div>
+            <div class="flex-1 space-y-2.5 text-center md:text-left">
+              <div class="inline-block px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-black">
+                🎨 互動塗色魔法陣
+              </div>
+              <h4 class="text-base sm:text-lg font-black text-slate-800">
+                點擊下方按鈕為方格塗色，觀察重疊部分有幾多格！
+              </h4>
+              <div class="flex flex-wrap justify-center md:justify-start gap-2.5 pt-1">
+                <button type="button" id="paintRowBtn" onclick="toggleGridPaint('row')"
+                  class="px-4 py-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-black text-sm btn-3d">
+                  🖌️ 橫向塗色
+                </button>
+                <button type="button" id="paintColBtn" onclick="toggleGridPaint('col')"
+                  class="px-4 py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-sm btn-3d">
+                  🖌️ 縱向塗色
+                </button>
+              </div>
+              <p id="paintFeedbackNote" class="text-xs sm:text-sm font-bold text-emerald-700 pt-1">
+                塗滿兩種顏色後，數一數「綠色重疊格數 ÷ 總格數」並約至最簡！
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========== 互動遊戲區 C：通分母魔法鍋 (common_den) ========== -->
+        <div id="commonDenArena" class="hidden mt-5 bg-gradient-to-br from-emerald-50 via-teal-50 to-sky-50 rounded-2xl p-4 sm:p-5 border-2 border-emerald-200 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-black">
+              🧪 第一步：搵出兩個分母嘅最小公倍數（通分母）！
+            </span>
+          </div>
+          <div id="commonDenExpr" class="bg-white rounded-2xl p-4 border border-emerald-200 shadow-2xs"></div>
+          <div id="commonDenChoices" class="flex flex-wrap items-center justify-center gap-3"></div>
+          <div id="commonDenConverted" class="hidden"></div>
+        </div>
+
+        <!-- ========== 互動遊戲區 D：圖形割補／分割拖拉互動 (shape_split) ========== -->
+        <div id="shapeSplitArena" class="hidden mt-5 bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 rounded-2xl p-4 sm:p-5 border-2 border-amber-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-sm font-black text-amber-950 flex items-center gap-1.5">
+              <span>✂️</span>
+              <span id="shapeSplitInstruction">拖拉或點擊機關完成圖形變身！</span>
+            </div>
+            <span id="shapeSplitStatus" class="px-3 py-1 rounded-full bg-amber-500 text-white text-xs font-black">
+              👆 可拖拉或點擊圖形機關
+            </span>
+          </div>
+          <div class="flex flex-col md:flex-row items-center justify-center gap-4 bg-white rounded-2xl p-4 border border-amber-200">
+            <div id="shapeSplitSvgWrap" class="w-full max-w-sm flex justify-center"></div>
+            <button type="button" id="shapeSplitActionBtn" onclick="completeShapeSplit()"
+              class="px-4 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm btn-3d shrink-0">
+              ✂️ 一鍵割補變身
+            </button>
+          </div>
+        </div>
+
+        <!-- ========== 能量炮作答區 (四選一攻擊炮台) ========== -->
+        <div id="cannonSection" class="mt-6">
+          <div class="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span>🎯 選擇正確能量炮發射攻擊：</span>
+            <span id="cannonLockHint" class="hidden text-indigo-600 font-black">🔒 完成上方互動機關即可解鎖炮台！</span>
+          </div>
+          <div id="optionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+        </div>
+
+        <!-- 互動回饋區（答對 / 踩中常見陷阱 / 答錯） -->
+        <div id="feedbackBox" class="hidden mt-5 rounded-2xl p-4 sm:p-5 border-2 transition-all">
+          <div class="flex items-start gap-3">
+            <div id="feedbackIcon" class="text-2xl sm:text-3xl shrink-0">💡</div>
+            <div class="flex-1">
+              <h4 id="feedbackTitle" class="font-black text-base sm:text-lg"></h4>
+              <p id="feedbackBody" class="text-sm sm:text-base mt-1 leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分步提示顯示區 -->
+        <div id="hintsBox" class="hidden mt-4 bg-sky-50 border-2 border-sky-200 rounded-2xl p-4">
+          <div class="font-black text-sky-900 text-sm mb-2 flex items-center gap-1.5">
+            <span>🧚</span> 精靈分步拆解：
+          </div>
+          <ul id="hintsList" class="space-y-2 text-sm sm:text-base text-sky-950 font-bold"></ul>
+        </div>
+
+        <!-- 底部勇者道具欄 & 下一關按鈕 -->
+        <div class="mt-6 pt-4 border-t-2 border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="hintBtn" onclick="revealNextHint()"
+              class="px-3.5 py-2.5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-black text-xs sm:text-sm flex items-center gap-1.5 transition">
+              <span>💡</span>
+              <span id="hintBtnText">精靈提示 (0/3)</span>
+            </button>
+
+            <button type="button" id="fiftyFiftyBtn" onclick="useFiftyFifty()"
+              class="px-3.5 py-2.5 rounded-2xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-black text-xs sm:text-sm flex items-center gap-1.5 transition">
+              <span>🔍</span>
+              <span id="fiftyFiftyText">透視鏡 (剩 2 次)</span>
+            </button>
+
+            <button type="button" id="shieldBtn" onclick="useShieldItem()"
+              class="px-3.5 py-2.5 rounded-2xl bg-teal-100 hover:bg-teal-200 text-teal-900 font-black text-xs sm:text-sm flex items-center gap-1.5 transition">
+              <span>🛡️</span>
+              <span id="shieldBtnText">魔法護盾 (剩 1 次)</span>
+            </button>
+          </div>
+
+          <button type="button" id="nextBtn" onclick="nextQuestion()"
+            class="hidden px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-base btn-3d flex items-center gap-2 ml-auto">
+            <span id="nextBtnText">追擊下一隻怪獸</span>
+            <span>➔</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 畫面 3：討伐勝利結算畫面 ==================== -->
+    <section id="resultView" class="hidden max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-10 shadow-xl border-2 border-indigo-100 text-center space-y-6 animate-pop">
+      <div id="resultStarsDisplay" class="text-5xl sm:text-6xl tracking-widest py-1">⭐⭐⭐</div>
+      <div>
+        <h2 id="resultHeadline" class="text-2xl sm:text-3xl font-black text-slate-900">怪獸軍團全滅！大獲全勝！</h2>
+        <p id="resultSubtext" class="text-slate-600 mt-2 text-sm sm:text-base">你已經掌握咗本單元嘅核心絕招！</p>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+        <div>
+          <div class="text-xs font-bold text-slate-500">一擊必殺</div>
+          <div id="statFirstTry" class="text-xl font-black text-emerald-600 mt-0.5">0 / 6</div>
+        </div>
+        <div>
+          <div class="text-xs font-bold text-slate-500">最高連擊</div>
+          <div id="statMaxCombo" class="text-xl font-black text-orange-500 mt-0.5">0 🔥</div>
+        </div>
+        <div>
+          <div class="text-xs font-bold text-slate-500">獲得金幣</div>
+          <div id="statEarnedCoins" class="text-xl font-black text-yellow-600 mt-0.5">+0 🪙</div>
+        </div>
+        <div>
+          <div class="text-xs font-bold text-slate-500">關卡星數</div>
+          <div id="statEarnedStars" class="text-xl font-black text-amber-500 mt-0.5">3 ⭐</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+        <button type="button" onclick="retryCurrentTopic()" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-black text-base transition">
+          🔄 再戰一次刷三星
+        </button>
+        <button type="button" onclick="goHome()" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-base btn-3d">
+          🏠 返回冒險大廳
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 彈窗 1：可愛手繪風考前口訣秘笈筆記卡 ==================== -->
+  <div id="cheatSheetModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="kawaii-note-bg rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl border-4 border-pink-300 relative my-auto animate-pop">
+      <div class="washi-tape w-28 h-6 rounded-sm absolute -top-3 left-1/2 -translate-x-1/2 -rotate-2 shadow-xs"></div>
+
+      <div class="flex items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-pink-200">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-12 h-12 shrink-0" viewBox="0 0 80 80">
+            <circle cx="20" cy="22" r="11" fill="#D97706" />
+            <circle cx="20" cy="22" r="6" fill="#FDE68A" />
+            <circle cx="60" cy="22" r="11" fill="#D97706" />
+            <circle cx="60" cy="22" r="6" fill="#FDE68A" />
+            <circle cx="40" cy="44" r="28" fill="#F59E0B" />
+            <ellipse cx="40" cy="50" rx="13" ry="10" fill="#FEF3C7" />
+            <circle cx="30" cy="39" r="3.5" fill="#1E293B" />
+            <circle cx="50" cy="39" r="3.5" fill="#1E293B" />
+            <circle cx="23" cy="46" r="4.5" fill="#FDA4AF" opacity="0.7" />
+            <circle cx="57" cy="46" r="4.5" fill="#FDA4AF" opacity="0.7" />
+            <ellipse cx="40" cy="46" rx="4" ry="3" fill="#78350F" />
+            <path d="M35 52 Q40 57 45 52" stroke="#78350F" stroke-width="2.5" fill="none" stroke-linecap="round" />
+          </svg>
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-pink-500 text-white text-[11px] font-black">
+              ✨ 小五數學考試必背秘笈 ✨
+            </span>
+            <h3 id="csTitle" class="text-lg sm:text-2xl font-black text-slate-900 mt-0.5">秘笈筆記卡</h3>
+          </div>
+        </div>
+        <button type="button" onclick="closeCheatSheetModal()" class="w-9 h-9 rounded-full bg-pink-100 hover:bg-pink-200 font-black text-pink-700 shrink-0">✕</button>
+      </div>
+
+      <div id="csVisualCards" class="space-y-3.5 my-4 max-h-[58vh] overflow-y-auto pr-1"></div>
+
+      <div class="flex flex-col sm:flex-row items-center gap-2.5 pt-2 border-t-2 border-dashed border-pink-200">
+        <button type="button" onclick="downloadCuteNoteImage()"
+          class="w-full sm:w-auto px-4 py-3 rounded-2xl bg-pink-100 hover:bg-pink-200 border-2 border-pink-300 text-pink-900 font-black text-sm flex items-center justify-center gap-1.5 transition">
+          <span>🖼️</span>
+          <span>儲存秘笈筆記圖 (PNG)</span>
+        </button>
+
+        <button type="button" id="csStartBtn" onclick="confirmStartQuiz()"
+          class="w-full sm:flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-base btn-3d">
+          記住絕招！立即討伐怪獸 🚀
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 2：教師課題卡帶 JSON 檢視 / 匯入器 ==================== -->
+  <div id="teacherModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full p-5 sm:p-7 shadow-2xl flex flex-col max-h-[90vh] animate-pop">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div>
+          <h3 class="text-lg sm:text-xl font-black text-slate-900">⚙️ 教師題庫卡帶架構 / JSON 熱更新</h3>
+          <p class="text-xs text-slate-500 mt-0.5">支援五種模式：<code class="text-indigo-600 font-bold">slash_cancel</code>、<code class="text-emerald-600 font-bold">grid_paint</code>、<code class="text-teal-600 font-bold">common_den</code>、<code class="text-amber-600 font-bold">shape_split</code>、<code class="text-slate-600 font-bold">cannon_choice</code>。</p>
+        </div>
+        <button type="button" onclick="closeTeacherModal()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+      </div>
+
+      <div class="my-4 flex-1 overflow-hidden flex flex-col">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <label class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-bold text-xs cursor-pointer">
+            📂 匯入課題 JSON 檔案
+            <input type="file" accept=".json,application/json" onchange="handleJsonFileUpload(event)" class="hidden" />
+          </label>
+          <span class="text-[11px] font-bold text-slate-400">支援貼入整個課題陣列或單一卡帶物件</span>
+        </div>
+        <textarea id="jsonEditorArea" spellcheck="false"
+          class="w-full h-72 sm:h-80 font-mono text-xs bg-slate-900 text-emerald-300 p-4 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+        <div id="jsonStatusMsg" class="text-xs font-bold mt-2 text-slate-500"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
+        <button type="button" onclick="resetDefaultJson()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">
+          還原預設卡帶
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="resetStudentProgress()" class="px-4 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs sm:text-sm">
+            清除學生進度
+          </button>
+          <button type="button" onclick="applyCustomJson()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs sm:text-sm shadow">
+            ✅ 套用 JSON 並更新
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 離線 file:// 備援題庫與共用 RPG 遊戲引擎 -->
+  <script src="data/topics_bundle.js"></script>
+  <script src="assets/engine.js"></script>
+</body>
+</html>

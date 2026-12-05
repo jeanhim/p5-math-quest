@@ -1,0 +1,201 @@
+{
+  "topicId": "p5_fraction_add_sub",
+  "topicTitle": "異分母分數加減迷宮",
+  "unitName": "五年級上學期 · 單元三",
+  "icon": "🧪",
+  "themeColor": "emerald",
+  "description": "運用通分母魔法陣同帶分數借位術，收服異分母怪獸！",
+  "cheatSheetImage": "images/cheat_sheet_02.png",
+  "cheatSheetTitle": "異分母分數加減 · 可愛秘笈卡",
+  "cheatSheetCards": [
+    {
+      "badge": "絕招 1",
+      "color": "sky",
+      "title": "異分母要先「通分母」（找最小公倍數）！",
+      "body": "分母唔同唔可以直接加減！先搵兩個分母嘅最小公倍數，分子同分母記得要「一齊乘大相同倍數」先會相等！",
+      "example": "1/3 + 1/4 = 4/12 + 3/12 = 7/12"
+    },
+    {
+      "badge": "絕招 2",
+      "color": "amber",
+      "title": "帶分數減法唔夠減，向整數「借 1」變假分數！",
+      "body": "見到分數部分唔夠減，千祈唔好掉轉減！從整數借 1 化成分母份數（例如 1 = 6/6）加落去再減！",
+      "example": "4 2/6 - 1 5/6 = 3 8/6 - 1 5/6 = 2 1/2"
+    },
+    {
+      "badge": "絕招 3",
+      "color": "pink",
+      "title": "答案最後一定要「約至最簡」同化帶分數！",
+      "body": "計完分子加減後，記得檢查係咪假分數，同埋分子分母仲有無公因數可以約簡！",
+      "example": "13/12 = 1 1/12"
+    }
+  ],
+  "locked": false,
+  "questions": [
+    {
+      "id": "fas_01",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "common_den",
+      "monster": {
+        "type": "slime",
+        "name": "唔同分母史萊姆",
+        "taunt": "「分母一個 3 一個 4，直接加埋係大錯特錯㗎！」"
+      },
+      "commonDenConfig": {
+        "fractions": [
+          { "whole": 0, "num": 1, "den": 3 },
+          { "whole": 0, "num": 1, "den": 4 }
+        ],
+        "operator": "+",
+        "lcmChoices": [7, 12, 24],
+        "correctLcm": 12,
+        "converted": [
+          { "whole": 0, "num": 4, "den": 12, "factor": 4 },
+          { "whole": 0, "num": 3, "den": 12, "factor": 3 }
+        ]
+      },
+      "question": "計算 1/3 + 1/4 ：先在下方選出最小公倍數作為「通分母」，再發射答案！",
+      "options": ["7/12", "2/7", "1/12", "5/12"],
+      "answer": "7/12",
+      "commonMistake": "2/7",
+      "mistakeFeedback": "哎呀！千祈唔好分子加分子（1+1=2）、分母加分母（3+4=7）呀！要先通分母做 12： 4/12 + 3/12 ！",
+      "hintSteps": [
+        "步驟 1：3 同 4 嘅最小公倍數係 12，所以通分母做 12。",
+        "步驟 2：1/3 = 4/12 ， 1/4 = 3/12 。",
+        "步驟 3：4/12 + 3/12 = 7/12 。"
+      ]
+    },
+    {
+      "id": "fas_02",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "common_den",
+      "monster": {
+        "type": "golem",
+        "name": "漏乘分子石巨人",
+        "taunt": "「改咗分母做 12，你記得要幫分子一齊乘大嗎？」"
+      },
+      "commonDenConfig": {
+        "fractions": [
+          { "whole": 0, "num": 5, "den": 6 },
+          { "whole": 0, "num": 1, "den": 4 }
+        ],
+        "operator": "-",
+        "lcmChoices": [10, 12, 24],
+        "correctLcm": 12,
+        "converted": [
+          { "whole": 0, "num": 10, "den": 12, "factor": 2 },
+          { "whole": 0, "num": 3, "den": 12, "factor": 3 }
+        ]
+      },
+      "question": "計算 5/6 - 1/4 ：先選出最小公倍數「通分母」，再發射最簡答案！",
+      "options": ["7/12", "3/4", "13/12", "1/2"],
+      "answer": "7/12",
+      "commonMistake": "3/4",
+      "mistakeFeedback": "小心中石巨人陷阱！1/4 變分母 12 時，分子 1 都要乘 3 變成 3/12 （唔係 1/12 呀），所以係 10/12 - 3/12 = 7/12 ！",
+      "hintSteps": [
+        "步驟 1：6 同 4 嘅最小公倍數係 12。",
+        "步驟 2：5/6 = 10/12 ， 1/4 = 3/12 。",
+        "步驟 3：10/12 - 3/12 = 7/12 。"
+      ]
+    },
+    {
+      "id": "fas_03",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "common_den",
+      "monster": {
+        "type": "slime",
+        "name": "帶分數雙胞史萊姆",
+        "taunt": "「整數還整數，分數部分記得先通分母呀！」"
+      },
+      "commonDenConfig": {
+        "fractions": [
+          { "whole": 2, "num": 1, "den": 2 },
+          { "whole": 1, "num": 2, "den": 5 }
+        ],
+        "operator": "+",
+        "lcmChoices": [7, 10, 20],
+        "correctLcm": 10,
+        "converted": [
+          { "whole": 2, "num": 5, "den": 10, "factor": 5 },
+          { "whole": 1, "num": 4, "den": 10, "factor": 2 }
+        ]
+      },
+      "question": "計算 2 1/2 + 1 2/5 ：先為分數部分選出最小公倍數通分母，再選出答案！",
+      "options": ["3 9/10", "3 3/7", "3 3/10", "4 1/10"],
+      "answer": "3 9/10",
+      "commonMistake": "3 3/7",
+      "mistakeFeedback": "唔可以直接將 1/2 同 2/5 分子分母各自相加變 3/7！2 同 5 通分母做 10，變成 2 5/10 + 1 4/10 = 3 9/10 ！",
+      "hintSteps": [
+        "步驟 1：2 同 5 嘅最小公倍數係 10。",
+        "步驟 2：2 1/2 = 2 5/10 ， 1 2/5 = 1 4/10 。",
+        "步驟 3：整數 2 + 1 = 3，分數 5/10 + 4/10 = 9/10，合埋係 3 9/10 。"
+      ]
+    },
+    {
+      "id": "fas_04",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "借位魔王石像",
+        "taunt": "「2/6 唔夠減 5/6 ！睇下你會唔會唔記得向整數借 1！」"
+      },
+      "question": "計算 4 1/3 - 1 5/6 嘅最簡結果：",
+      "options": ["2 1/2", "3 1/2", "2 5/6", "3 2/3"],
+      "answer": "2 1/2",
+      "commonMistake": "3 1/2",
+      "mistakeFeedback": "中咗借位陷阱！通分母後係 4 2/6 - 1 5/6 ，唔夠減唔可以掉轉用 5/6 - 2/6 ！要向 4 借 1 變成 3 8/6 ，再減 1 5/6 = 2 3/6 = 2 1/2 ！",
+      "hintSteps": [
+        "步驟 1：先通分母做 6： 4 1/3 = 4 2/6 。",
+        "步驟 2：2/6 唔夠減 5/6 ，向 4 借 1（即 6/6 ）變成 3 8/6 。",
+        "步驟 3：3 8/6 - 1 5/6 = 2 3/6 ，約至最簡得出 2 1/2 。"
+      ]
+    },
+    {
+      "id": "fas_05",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "dragon",
+        "name": "三連通分赤龍",
+        "taunt": "「三個唔同分母一齊出現！最後仲要記得化做最簡帶分數呀！」"
+      },
+      "question": "計算 5/6 + 3/4 - 1/2 嘅最簡結果：",
+      "options": ["1 1/12", "13/12", "7/8", "11/12"],
+      "answer": "1 1/12",
+      "commonMistake": "13/12",
+      "mistakeFeedback": "你計到 13/12 已經啱咗九成！不過考試要求用「帶分數」作答，記得將假分數 13/12 化做 1 1/12 ！",
+      "hintSteps": [
+        "步驟 1：6、4、2 嘅最小公倍數係 12。",
+        "步驟 2：化為同分母：10/12 + 9/12 - 6/12 = 13/12 。",
+        "步驟 3：將假分數 13/12 化為帶分數，得出 1 1/12 。"
+      ]
+    },
+    {
+      "id": "fas_06",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "dragon",
+        "name": "絲帶迷宮龍王",
+        "taunt": "「帶分數應用題兼要借位，唔小心就會計錯分數部分！」"
+      },
+      "question": "媽媽買了一條長 3 1/4 米的絲帶，包禮物用去 1 3/5 米，還餘下絲帶多少米？",
+      "options": ["1 13/20 米", "2 7/20 米", "1 7/20 米", "2 13/20 米"],
+      "answer": "1 13/20 米",
+      "commonMistake": "2 7/20 米",
+      "mistakeFeedback": "小心！3 5/20 - 1 12/20 唔夠減時，唔可以用 12/20 - 5/20 ！記住向整數 3 借 1（變成 2 25/20 ）再減 1 12/20 ！",
+      "hintSteps": [
+        "步驟 1：先通分母做 20： 3 1/4 = 3 5/20 ， 1 3/5 = 1 12/20 。",
+        "步驟 2：5/20 唔夠減 12/20 ，向 3 借 1 變成 2 25/20 。",
+        "步驟 3：2 25/20 - 1 12/20 = 1 13/20（米）。"
+      ]
+    }
+  ]
+}

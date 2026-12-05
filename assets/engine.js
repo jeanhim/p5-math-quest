@@ -1,0 +1,1535 @@
+/* =========================================================================
+   P5-Math-Quest（香港小學五年級數學闖關大冒險）
+   共用 RPG 遊戲引擎 & 卡帶式題庫載入器 (assets/engine.js)
+   ========================================================================= */
+
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "p5_math_quest_rpg_v3";
+
+  // 勇者稱號與頭像解鎖表
+  const HERO_RANKS = [
+    { minCoins: 0, icon: "🦊", title: "Lv.1 見習小勇者" },
+    { minCoins: 200, icon: "🐯", title: "Lv.2 約簡劍士" },
+    { minCoins: 500, icon: "🦁", title: "Lv.3 分數騎士團長" },
+    { minCoins: 900, icon: "🐉", title: "Lv.4 數學王國大魔導師" }
+  ];
+
+  // 系統全域狀態
+  let topicsData = [];
+  let userSave = {
+    stars: {},
+    mistakes: [],
+    coins: 0
+  };
+
+  let soundEnabled = true;
+  let speedTimerInterval = null;
+  let pendingTopicId = null;
+  let currentCheatTopicId = null;
+
+  let currentSession = createEmptySession();
+
+  function createEmptySession() {
+    return {
+      mode: "topic",
+      topicId: null,
+      questions: [],
+      currentIndex: 0,
+      firstTryCorrect: 0,
+      combo: 0,
+      maxCombo: 0,
+      sessionCoins: 0,
+      heroHp: 100,
+      hasFailedCurrent: false,
+      hintsRevealed: 0,
+      answeredCurrent: false,
+      fiftyFiftyLeft: 2,
+      shieldsLeft: 1,
+      shieldActive: false,
+      questionStartTime: 0,
+      // 約簡斬擊狀態
+      selectedBubbleKey: null,
+      slashedPairIds: [],
+      // 塗色魔法陣狀態
+      paintedRow: false,
+      paintedCol: false,
+      // 通分母魔法鍋狀態
+      chosenLcm: null,
+      // 圖形割補／分割互動狀態
+      shapeSolved: false
+    };
+  }
+
+  // =========================================================================
+  // 1. 課題卡帶載入器 (優先 fetch data/manifest.json；file:// 離線自動退回內建卡帶)
+  // =========================================================================
+  async function loadAllCartridges() {
+    try {
+      const res = await fetch("data/manifest.json", { cache: "no-store" });
+      if (!res.ok) throw new Error("manifest HTTP " + res.status);
+      const fileList = await res.json();
+      if (!Array.isArray(fileList) || fileList.length === 0) {
+        throw new Error("manifest 格式空或無效");
+      }
+      const loaded = await Promise.all(
+        fileList.map(async (path) => {
+          const r = await fetch(path, { cache: "no-store" });
+          if (!r.ok) throw new Error("無法載入 " + path);
+          return r.json();
+        })
+      );
+      topicsData = loaded;
+    } catch (err) {
+      if (Array.isArray(window.P5_TOPICS_FALLBACK) && window.P5_TOPICS_FALLBACK.length > 0) {
+        topicsData = JSON.parse(JSON.stringify(window.P5_TOPICS_FALLBACK));
+      } else {
+        console.error("無法載入任何課題卡帶：", err);
+        topicsData = [];
+      }
+    }
+  }
+
+  // =========================================================================
+  // 2. LocalStorage 學生進度存取
+  // =========================================================================
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          userSave.stars = parsed.stars || {};
+          userSave.mistakes = Array.isArray(parsed.mistakes) ? parsed.mistakes : [];
+          userSave.coins = Number(parsed.coins) || 0;
+        }
+      }
+    } catch (e) {
+      console.warn("無法讀取本地存檔", e);
+    }
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(userSave));
+    } catch (e) {
+      console.warn("無法寫入本地存檔", e);
+    }
+  }
+
+  function getCurrentHeroRank() {
+    let current = HERO_RANKS[0];
+    for (const r of HERO_RANKS) {
+      if (userSave.coins >= r.minCoins) current = r;
+    }
+    return current;
+  }
+
+  // =========================================================================
+  // 3. Web Audio API 街機音效合成引擎
+  // =========================================================================
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+
+  function playTone(type) {
+    if (!soundEnabled) return;
+    try {
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === "slash") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.16);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } else if (type === "laser") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        osc.frequency.setValueAtTime(1046.5, now + 0.16);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+        osc.start(now);
+        osc.stop(now + 0.42);
+      } else if (type === "wrong") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(120, now + 0.28);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === "shield") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(660, now + 0.1);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === "pop") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.setValueAtTime(880, now + 0.07);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } else if (type === "win") {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = "triangle";
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          o.frequency.setValueAtTime(freq, now + idx * 0.1);
+          g.gain.setValueAtTime(0.2, now + idx * 0.1);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.45);
+          o.start(now + idx * 0.1);
+          o.stop(now + idx * 0.1 + 0.45);
+        });
+      }
+    } catch (e) {
+      // 瀏覽器不支援或未啟用音訊時靜默處理
+    }
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    const btn = document.getElementById("soundToggleBtn");
+    if (btn) btn.textContent = soundEnabled ? "🔊" : "🔇";
+  }
+
+  // =========================================================================
+  // 4. 標準「上下直式分數」格式化渲染器 (嚴禁斜線分數出現於介面)
+  // =========================================================================
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function buildFracHtml(num, den, whole) {
+    const frac = `<span class="frac"><span class="num">${num}</span><span class="den">${den}</span></span>`;
+    if (whole !== undefined && whole !== null && whole !== "") {
+      return `<span class="mixed-num"><span class="whole">${whole}</span>${frac}</span>`;
+    }
+    return frac;
+  }
+
+  function formatMathHTML(text) {
+    if (text === null || text === undefined) return "";
+    const safe = escapeHtml(text);
+    return safe.replace(/(^|[^\d\/])(?:(\d+)\s+)?(\d+)\/(\d+)(?!\d)/g, (match, prefix, whole, num, den) => {
+      return `${prefix}${buildFracHtml(num, den, whole)}`;
+    });
+  }
+
+  // =========================================================================
+  // 5. 怪獸頭像與圖示生成器 (優先使用 images/monster_*.png，並附 SVG 備援)
+  // =========================================================================
+  function getMonsterVisualHTML(type, defeated) {
+    if (defeated) {
+      return `<div class="text-3xl animate-pop">💫</div>`;
+    }
+    const imgMap = {
+      slime: "images/monster_slime.png",
+      golem: "images/monster_golem.png",
+      dragon: "images/monster_dragon.png"
+    };
+    const src = imgMap[type] || imgMap.slime;
+    const fallbackSvg = getMonsterSVG(type);
+    return `
+      <img src="${src}" alt="${type}" class="w-14 h-14 object-contain rounded-xl"
+        onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+      <div style="display:none">${fallbackSvg}</div>
+    `;
+  }
+
+  function getMonsterSVG(type) {
+    if (type === "slime") {
+      return `<svg viewBox="0 0 64 64" class="w-12 h-12">
+        <path d="M12 46 Q12 18 32 18 Q52 18 52 46 Q52 54 32 54 Q12 54 12 46 Z" fill="#34D399" stroke="#065F46" stroke-width="3"/>
+        <circle cx="24" cy="34" r="4" fill="#1E293B"/><circle cx="40" cy="34" r="4" fill="#1E293B"/>
+        <path d="M26 43 Q32 48 38 43" stroke="#065F46" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (type === "golem") {
+      return `<svg viewBox="0 0 64 64" class="w-12 h-12">
+        <rect x="14" y="14" width="36" height="38" rx="10" fill="#94A3B8" stroke="#334155" stroke-width="3"/>
+        <polygon points="22,14 27,6 32,14" fill="#F59E0B"/><polygon points="34,14 39,6 44,14" fill="#F59E0B"/>
+        <rect x="20" y="25" width="9" height="6" rx="2" fill="#EF4444"/><rect x="35" y="25" width="9" height="6" rx="2" fill="#EF4444"/>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 64 64" class="w-12 h-12">
+      <circle cx="32" cy="34" r="20" fill="#F43F5E" stroke="#881337" stroke-width="3"/>
+      <circle cx="25" cy="30" r="4" fill="#FEF08A"/><circle cx="39" cy="30" r="4" fill="#FEF08A"/>
+      <path d="M23 42 Q32 49 41 42" stroke="#FEF08A" stroke-width="2.5" fill="none"/>
+    </svg>`;
+  }
+
+  // =========================================================================
+  // 6. 主選單大廳渲染 (HUB VIEW)
+  // =========================================================================
+  function renderHub() {
+    const rank = getCurrentHeroRank();
+    document.getElementById("heroAvatarDisplay").textContent = rank.icon;
+    document.getElementById("heroRankBadge").textContent = rank.title;
+    document.getElementById("headerCoins").textContent = userSave.coins;
+
+    // 渲染勇者徽章
+    const badgesBar = document.getElementById("badgesBar");
+    badgesBar.innerHTML = HERO_RANKS.map((r) => {
+      const unlocked = userSave.coins >= r.minCoins;
+      return `
+        <div class="px-2.5 py-1 rounded-xl border text-xs font-extrabold flex items-center gap-1 ${
+          unlocked
+            ? "bg-amber-50 border-amber-300 text-amber-900 shadow-2xs"
+            : "bg-slate-100 border-slate-200 text-slate-400 opacity-60"
+        }">
+          <span>${unlocked ? r.icon : "🔒"}</span>
+          <span>${r.title.split(" ")[1]}</span>
+          <span class="text-[10px]">(${r.minCoins}🪙)</span>
+        </div>
+      `;
+    }).join("");
+
+    const grid = document.getElementById("topicCardsGrid");
+    grid.innerHTML = "";
+
+    let totalStars = 0;
+    let maxPossibleStars = 0;
+
+    topicsData.forEach((topic) => {
+      const earned = userSave.stars[topic.topicId] || 0;
+      if (!topic.locked) {
+        totalStars += earned;
+        maxPossibleStars += 3;
+      }
+
+      const starsHtml = [1, 2, 3]
+        .map((i) => `<span class="${i <= earned ? "text-amber-400" : "text-slate-200"} text-2xl">★</span>`)
+        .join("");
+
+      const card = document.createElement("div");
+      card.className = `game-card rounded-3xl p-6 border-2 flex flex-col justify-between shadow-sm ${
+        topic.locked
+          ? "locked bg-slate-100/80 border-slate-200 opacity-75"
+          : "bg-white border-indigo-100 hover:border-indigo-400 hover:shadow-md"
+      }`;
+
+      card.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="w-12 h-12 rounded-2xl ${topic.locked ? "bg-slate-200" : "bg-indigo-50"} flex items-center justify-center text-2xl">
+              ${topic.icon || "📘"}
+            </span>
+            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full ${
+              topic.locked ? "bg-slate-200 text-slate-600" : "bg-indigo-100 text-indigo-700"
+            }">
+              ${escapeHtml(topic.unitName || "五年級數學")}
+            </span>
+          </div>
+          <h4 class="text-xl font-black text-slate-900">${escapeHtml(topic.topicTitle)}</h4>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1 font-medium leading-relaxed">
+            ${topic.locked ? "預留卡帶擴充位，隨時可透過 JSON 載入新副本" : escapeHtml(topic.description || `共 ${topic.questions.length} 隻數學怪獸（Level 1 至 Level 3）`)}
+          </p>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-slate-100">
+          ${
+            topic.locked
+              ? `<button disabled class="w-full py-3 rounded-2xl bg-slate-200 text-slate-500 font-extrabold text-sm cursor-not-allowed">
+                  🔒 即將開放副本
+                 </button>`
+              : `<div class="flex items-center justify-between mb-3">
+                  <span class="text-xs font-bold text-slate-500">最高戰績：</span>
+                  <div class="tracking-wider">${starsHtml}</div>
+                 </div>
+                 <div class="flex items-center gap-2">
+                   <button onclick="openCheatSheetForTopic('${topic.topicId}', true)"
+                     title="溫習秘笈卡"
+                     class="px-3 py-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 font-black text-sm transition">
+                     📖
+                   </button>
+                   <button onclick="prepareTopic('${topic.topicId}')"
+                     class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-base btn-3d">
+                     ⚔️ 進入副本
+                   </button>
+                 </div>`
+          }
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    document.getElementById("headerStars").textContent = `${totalStars} / ${maxPossibleStars}`;
+
+    const validMistakes = getValidMistakeQuestions();
+    const clinicBtn = document.getElementById("mistakeClinicBtn");
+    const countLabel = document.getElementById("mistakeCountLabel");
+    countLabel.textContent = `${validMistakes.length} 隻怪獸待復仇`;
+    clinicBtn.classList.toggle("opacity-60", validMistakes.length === 0);
+  }
+
+  function getValidMistakeQuestions() {
+    const allQuestions = topicsData.flatMap((t) => t.questions || []);
+    return userSave.mistakes
+      .map((id) => allQuestions.find((q) => q.id === id))
+      .filter(Boolean);
+  }
+
+  // =========================================================================
+  // 7. 考前口訣秘笈筆記卡彈窗（同時展示直式分數視覺卡 + PNG 手繪筆記圖）
+  // =========================================================================
+  function prepareTopic(topicId) {
+    pendingTopicId = topicId;
+    openCheatSheetForTopic(topicId, false);
+  }
+
+  function openCheatSheetModal(previewOnly = true) {
+    const targetId = currentSession.topicId || pendingTopicId || (topicsData[0] && topicsData[0].topicId);
+    openCheatSheetForTopic(targetId, previewOnly);
+  }
+
+  function openCheatSheetForTopic(topicId, previewOnly = true) {
+    const topic = topicsData.find((t) => t.topicId === topicId) || topicsData[0];
+    if (!topic) return;
+    currentCheatTopicId = topic.topicId;
+
+    document.getElementById("csTitle").textContent = topic.cheatSheetTitle || `${topic.topicTitle} · 秘笈筆記`;
+
+    // 渲染直式分數視覺口訣卡片
+    const cardsContainer = document.getElementById("csVisualCards");
+    const colorStyles = {
+      sky: { border: "border-sky-200", badge: "bg-sky-500", title: "text-sky-900", bg: "bg-sky-50" },
+      amber: { border: "border-amber-200", badge: "bg-amber-500", title: "text-amber-900", bg: "bg-amber-50" },
+      pink: { border: "border-pink-200", badge: "bg-pink-500", title: "text-pink-900", bg: "bg-pink-50" }
+    };
+
+    const cards = Array.isArray(topic.cheatSheetCards) ? topic.cheatSheetCards : [];
+    const cardsHtml = cards
+      .map((c) => {
+        const st = colorStyles[c.color] || colorStyles.sky;
+        return `
+          <div class="bg-white/95 rounded-2xl p-4 border-2 ${st.border} shadow-xs">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="px-2.5 py-0.5 rounded-lg ${st.badge} text-white text-xs font-black shrink-0">${escapeHtml(c.badge)}</span>
+              <h4 class="font-black ${st.title} text-sm sm:text-base">${formatMathHTML(c.title)}</h4>
+            </div>
+            <p class="text-xs sm:text-sm font-bold text-slate-700 leading-relaxed">${formatMathHTML(c.body)}</p>
+            <div class="mt-2.5 ${st.bg} rounded-xl px-3 py-2 text-xs sm:text-sm font-black text-amber-800 border border-amber-200/70">
+              ★ 例子：${formatMathHTML(c.example)}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    // 同時附上課題 PNG 筆記卡縮圖供直接預覽 / 長按儲存
+    const imgBlock = topic.cheatSheetImage
+      ? `
+        <div class="bg-white rounded-2xl p-3 border-2 border-dashed border-pink-200 text-center">
+          <div class="text-xs font-black text-pink-700 mb-2">🖼️ 課題手繪秘笈卡原圖（${escapeHtml(topic.cheatSheetImage)}）</div>
+          <img src="${escapeHtml(topic.cheatSheetImage)}" alt="${escapeHtml(topic.topicTitle)} 秘笈圖"
+            class="max-h-64 mx-auto rounded-xl border border-slate-200 shadow-xs"
+            onerror="this.parentElement.style.display='none'" />
+        </div>
+      `
+      : "";
+
+    cardsContainer.innerHTML = cardsHtml + imgBlock;
+
+    const btn = document.getElementById("csStartBtn");
+    if (previewOnly) {
+      btn.textContent = "睇完筆記啦！關閉視窗 👍";
+      btn.onclick = closeCheatSheetModal;
+    } else {
+      btn.textContent = "記住絕招！立即討伐怪獸 🚀";
+      btn.onclick = confirmStartQuiz;
+    }
+    document.getElementById("cheatSheetModal").classList.remove("hidden");
+  }
+
+  function closeCheatSheetModal() {
+    document.getElementById("cheatSheetModal").classList.add("hidden");
+  }
+
+  function downloadCuteNoteImage() {
+    const topic = topicsData.find((t) => t.topicId === currentCheatTopicId) || topicsData[0];
+    if (!topic || !topic.cheatSheetImage) {
+      showToast("請直接截圖保存呢張可愛筆記卡 📸");
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = topic.cheatSheetImage;
+    link.download = `${topic.topicId}_秘笈筆記卡.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    showToast("🖼️ 秘笈筆記圖片已開始下載！可於 iPad / 電腦隨時溫習！");
+  }
+
+  function confirmStartQuiz() {
+    closeCheatSheetModal();
+    const topic = topicsData.find((t) => t.topicId === pendingTopicId);
+    if (!topic) return;
+    // 依 Level 1 -> Level 2 -> Level 3 排序題目
+    const ordered = JSON.parse(JSON.stringify(topic.questions)).sort((a, b) => (a.level || 1) - (b.level || 1));
+    startQuizSession("topic", topic.topicId, ordered);
+  }
+
+  function startMistakeClinic() {
+    const mistakeQs = getValidMistakeQuestions();
+    if (mistakeQs.length === 0) {
+      showToast("太棒了！目前錯題急症室無待復仇怪獸 🎉");
+      return;
+    }
+    const firstTopic = topicsData.find((t) => !t.locked);
+    startQuizSession("clinic", firstTopic ? firstTopic.topicId : null, JSON.parse(JSON.stringify(mistakeQs)));
+  }
+
+  // =========================================================================
+  // 8. 戰鬥關卡啟動與狀態更新
+  // =========================================================================
+  function startQuizSession(mode, topicId, questions) {
+    currentSession = createEmptySession();
+    currentSession.mode = mode;
+    currentSession.topicId = topicId;
+    currentSession.questions = questions;
+    currentSession.questionStartTime = Date.now();
+
+    const rank = getCurrentHeroRank();
+    document.getElementById("battleHeroIcon").textContent = rank.icon;
+
+    document.getElementById("hubView").classList.add("hidden");
+    document.getElementById("resultView").classList.add("hidden");
+    document.getElementById("quizView").classList.remove("hidden");
+
+    updateBattleHud();
+    renderCurrentQuestion();
+  }
+
+  function updateBattleHud() {
+    document.getElementById("heroHpText").textContent = `HP ${currentSession.heroHp}/100`;
+    document.getElementById("heroHpBar").style.width = `${currentSession.heroHp}%`;
+    document.getElementById("shieldStatusTag").classList.toggle("hidden", !currentSession.shieldActive);
+
+    const ffBtn = document.getElementById("fiftyFiftyBtn");
+    document.getElementById("fiftyFiftyText").textContent = `透視鏡 (剩 ${currentSession.fiftyFiftyLeft} 次)`;
+    ffBtn.disabled = currentSession.fiftyFiftyLeft <= 0 || currentSession.answeredCurrent;
+    ffBtn.classList.toggle("opacity-50", ffBtn.disabled);
+
+    const shBtn = document.getElementById("shieldBtn");
+    document.getElementById("shieldBtnText").textContent = currentSession.shieldActive
+      ? "🛡️ 護盾已啟動"
+      : `魔法護盾 (剩 ${currentSession.shieldsLeft} 次)`;
+    shBtn.disabled = currentSession.shieldsLeft <= 0 || currentSession.shieldActive || currentSession.answeredCurrent;
+    shBtn.classList.toggle("opacity-50", shBtn.disabled);
+
+    const card = document.getElementById("questionCard");
+    const comboBadge = document.getElementById("comboBadge");
+    if (currentSession.combo >= 2) {
+      comboBadge.textContent = `🔥 ${currentSession.combo} 連擊 FEVER!`;
+      comboBadge.classList.remove("hidden");
+      card.classList.add("fever-glow");
+    } else {
+      comboBadge.classList.add("hidden");
+      card.classList.remove("fever-glow");
+    }
+  }
+
+  function startSpeedTimer() {
+    if (speedTimerInterval) clearInterval(speedTimerInterval);
+    currentSession.questionStartTime = Date.now();
+    const bar = document.getElementById("speedTimerBar");
+    const label = document.getElementById("speedBonusLabel");
+    bar.style.width = "100%";
+    label.textContent = "⚡ 速攻獎勵 +50 金幣";
+
+    speedTimerInterval = setInterval(() => {
+      if (currentSession.answeredCurrent) {
+        clearInterval(speedTimerInterval);
+        return;
+      }
+      const elapsed = (Date.now() - currentSession.questionStartTime) / 1000;
+      const maxBonusSec = 25;
+      const pct = Math.max(0, 100 - (elapsed / maxBonusSec) * 100);
+      bar.style.width = `${pct}%`;
+
+      if (pct > 50) {
+        label.textContent = "⚡ 速攻獎勵 +50 金幣";
+      } else if (pct > 0) {
+        label.textContent = "⚡ 速攻獎勵 +25 金幣";
+      } else {
+        label.textContent = "🛡️ 穩陣作答模式（無扣分）";
+      }
+    }, 250);
+  }
+
+  // =========================================================================
+  // 9. 題目渲染與五大遊戲機制 (grid_paint, slash_cancel, common_den, shape_split, cannon_choice)
+  // =========================================================================
+  function renderCurrentQuestion() {
+    const q = currentSession.questions[currentSession.currentIndex];
+    const total = currentSession.questions.length;
+    const idx = currentSession.currentIndex;
+    const mechanic = q.mechanic || "cannon_choice";
+    const lvl = q.level || 1;
+
+    currentSession.hasFailedCurrent = false;
+    currentSession.hintsRevealed = 0;
+    currentSession.answeredCurrent = false;
+    currentSession.selectedBubbleKey = null;
+    currentSession.slashedPairIds = [];
+    currentSession.paintedRow = false;
+    currentSession.paintedCol = false;
+    currentSession.chosenLcm = null;
+    currentSession.shapeSolved = false;
+
+    // 頂部標籤與難度等級
+    document.getElementById("quizLevelBadge").textContent =
+      currentSession.mode === "clinic" ? "🩺 錯題復仇戰" : `第 ${idx + 1} 關`;
+    document.getElementById("qNumberTag").textContent = `WAVE ${idx + 1} / ${total}`;
+
+    const diffBadge = document.getElementById("questionDifficultyBadge");
+    if (diffBadge) {
+      const label = q.levelLabel || (lvl === 1 ? "Level 1（熱身）" : lvl === 2 ? "Level 2（核心）" : "Level 3（挑戰）");
+      diffBadge.textContent = label;
+      diffBadge.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-black mb-2 level-pill-${lvl}`;
+    }
+
+    const monster = q.monster || { type: "slime", name: "數學小怪獸", taunt: "「接招吧！」" };
+    document.getElementById("monsterSprite").innerHTML = getMonsterVisualHTML(monster.type, false);
+    document.getElementById("monsterName").textContent = monster.name;
+    document.getElementById("monsterTaunt").innerHTML = formatMathHTML(monster.taunt);
+    document.getElementById("monsterHpText").textContent = "100%";
+    document.getElementById("monsterHpBar").style.width = "100%";
+    document.getElementById("damageOverlay").innerHTML = "";
+
+    const modeNames = {
+      slash_cancel: "⚔️ 模式：約簡斬擊＋能量炮",
+      grid_paint: "🎨 模式：分數塗色魔法陣",
+      common_den: "🧪 模式：通分母魔法鍋",
+      shape_split: "✂️ 模式：圖形割補／分割機關",
+      cannon_choice: "🚀 模式：能量炮極速對決"
+    };
+    document.getElementById("mechanicBadge").textContent = modeNames[mechanic] || modeNames.cannon_choice;
+
+    document.getElementById("questionText").innerHTML = formatMathHTML(q.question);
+
+    // 隱藏所有互動專區
+    document.getElementById("slashArena").classList.add("hidden");
+    document.getElementById("paintArena").classList.add("hidden");
+    document.getElementById("commonDenArena").classList.add("hidden");
+    document.getElementById("shapeSplitArena").classList.add("hidden");
+    const lockHint = document.getElementById("cannonLockHint");
+    lockHint.classList.add("hidden");
+
+    let lockCannons = false;
+
+    if (mechanic === "slash_cancel" && q.slashConfig) {
+      setupSlashArena(q.slashConfig);
+      lockCannons = true;
+      lockHint.textContent = "🔒 完成上方「約簡斬擊」即可解鎖炮台！";
+      lockHint.classList.remove("hidden");
+    } else if (mechanic === "grid_paint" && q.paintConfig) {
+      setupPaintArena(q.paintConfig);
+    } else if (mechanic === "common_den" && q.commonDenConfig) {
+      setupCommonDenArena(q.commonDenConfig);
+      lockCannons = true;
+      lockHint.textContent = "🔒 先選出正確「通分母」即可解鎖炮台！";
+      lockHint.classList.remove("hidden");
+    } else if (mechanic === "shape_split" && q.shapeConfig) {
+      setupShapeSplitArena(q.shapeConfig);
+      lockCannons = true;
+      lockHint.textContent = "🔒 完成上方「圖形割補／分割」即可解鎖炮台！";
+      lockHint.classList.remove("hidden");
+    }
+
+    renderCannonOptions(q, lockCannons);
+
+    document.getElementById("feedbackBox").classList.add("hidden");
+    document.getElementById("hintsBox").classList.add("hidden");
+    document.getElementById("hintsList").innerHTML = "";
+
+    const totalHints = (q.hintSteps && q.hintSteps.length) || 0;
+    const hintBtn = document.getElementById("hintBtn");
+    hintBtn.disabled = totalHints === 0;
+    hintBtn.classList.toggle("opacity-50", totalHints === 0);
+    document.getElementById("hintBtnText").textContent = `精靈提示 (0/${totalHints})`;
+
+    document.getElementById("nextBtn").classList.add("hidden");
+
+    updateBattleHud();
+    startSpeedTimer();
+  }
+
+  // ---------- 玩法 A：約簡斬擊模式 (slash_cancel) ----------
+  function setupSlashArena(cfg) {
+    document.getElementById("slashArena").classList.remove("hidden");
+    const totalPairs = cfg.pairs.length;
+    document.getElementById("slashStatusBadge").textContent = `已斬擊：0 / ${totalPairs} 組`;
+    document.getElementById("slashHelperText").textContent = "先點一個「分子氣泡」，再點一個同佢有公因數嘅「分母氣泡」！";
+    renderSlashBubbles(cfg);
+  }
+
+  function renderSlashBubbles(cfg) {
+    const container = document.getElementById("slashBubblesContainer");
+    container.innerHTML = "";
+
+    cfg.fractions.forEach((frac, fIdx) => {
+      if (fIdx > 0) {
+        const mulSign = document.createElement("div");
+        mulSign.className = "text-2xl sm:text-3xl font-black text-indigo-400 px-1";
+        mulSign.textContent = "×";
+        container.appendChild(mulSign);
+      }
+
+      const fracBox = document.createElement("div");
+      fracBox.className = "flex flex-col items-center gap-2 bg-white px-5 py-3.5 rounded-2xl border-2 border-indigo-200 shadow-xs";
+
+      const numKey = `f${fIdx}_num`;
+      fracBox.appendChild(createBubbleButton(numKey, "num", frac.num, cfg));
+
+      const bar = document.createElement("div");
+      bar.className = "w-14 h-1 bg-slate-800 rounded-full";
+      fracBox.appendChild(bar);
+
+      const denKey = `f${fIdx}_den`;
+      fracBox.appendChild(createBubbleButton(denKey, "den", frac.den, cfg));
+
+      container.appendChild(fracBox);
+    });
+  }
+
+  function createBubbleButton(key, role, origValue, cfg) {
+    const mapInfo = cfg.bubbleMap[key];
+    const isSlashed = mapInfo && currentSession.slashedPairIds.includes(mapInfo.pairId);
+    const isSelected = currentSession.selectedBubbleKey === key;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl font-black text-xl sm:text-2xl flex items-center justify-center transition ${
+      isSlashed
+        ? "bg-emerald-100 border-2 border-emerald-400 text-emerald-800"
+        : isSelected
+        ? "bg-amber-300 border-2 border-amber-600 text-slate-900 scale-110 shadow-md"
+        : "bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-300 text-indigo-950"
+    }`;
+
+    if (isSlashed) {
+      btn.innerHTML = `
+        <span class="opacity-40 line-through text-base">${origValue}</span>
+        <span class="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-emerald-500 text-white text-sm font-black flex items-center justify-center shadow animate-pop">
+          ${mapInfo.reduced}
+        </span>
+        <span class="slash-line absolute w-14 h-1 bg-rose-500 rounded-full"></span>
+      `;
+    } else {
+      btn.textContent = origValue;
+      btn.onclick = () => handleBubbleClick(key, role, cfg);
+    }
+    return btn;
+  }
+
+  function handleBubbleClick(key, role, cfg) {
+    if (currentSession.answeredCurrent) return;
+
+    if (!currentSession.selectedBubbleKey) {
+      currentSession.selectedBubbleKey = key;
+      renderSlashBubbles(cfg);
+      return;
+    }
+
+    if (currentSession.selectedBubbleKey === key) {
+      currentSession.selectedBubbleKey = null;
+      renderSlashBubbles(cfg);
+      return;
+    }
+
+    const firstKey = currentSession.selectedBubbleKey;
+    const firstRole = firstKey.endsWith("_num") ? "num" : "den";
+
+    if (firstRole === role) {
+      playTone("wrong");
+      showToast("⚠️ 約簡要揀一個「分子」配一個「分母」呀！");
+      currentSession.selectedBubbleKey = key;
+      renderSlashBubbles(cfg);
+      return;
+    }
+
+    const infoA = cfg.bubbleMap[firstKey];
+    const infoB = cfg.bubbleMap[key];
+
+    if (infoA && infoB && infoA.pairId === infoB.pairId && !currentSession.slashedPairIds.includes(infoA.pairId)) {
+      playTone("slash");
+      currentSession.slashedPairIds.push(infoA.pairId);
+      currentSession.selectedBubbleKey = null;
+      renderSlashBubbles(cfg);
+
+      const totalPairs = cfg.pairs.length;
+      const doneCount = currentSession.slashedPairIds.length;
+      document.getElementById("slashStatusBadge").textContent = `已斬擊：${doneCount} / ${totalPairs} 組`;
+
+      if (doneCount >= totalPairs) {
+        document.getElementById("slashHelperText").innerHTML =
+          `<span class="text-emerald-700 font-black">⚔️ 完美約簡斬擊！能量炮台已解鎖，快發射最終答案！</span>`;
+        document.getElementById("cannonLockHint").classList.add("hidden");
+        unlockCannons();
+      } else {
+        document.getElementById("slashHelperText").textContent = "斬得好！仲有一組可以約簡，繼續搵出嚟！";
+      }
+    } else {
+      playTone("wrong");
+      showToast("🤔 呢兩個數無得約簡喎，再睇真啲邊個分子同分母有公因數！");
+      currentSession.selectedBubbleKey = null;
+      renderSlashBubbles(cfg);
+    }
+  }
+
+  // ---------- 玩法 B：互動分數塗色魔法陣 (grid_paint) ----------
+  function setupPaintArena(cfg) {
+    document.getElementById("paintArena").classList.remove("hidden");
+    document.getElementById("paintRowBtn").innerHTML = `🖌️ 橫向塗滿 ${formatMathHTML(cfg.labelA)}`;
+    document.getElementById("paintColBtn").innerHTML = `🖌️ 縱向塗滿 ${formatMathHTML(cfg.labelB)}`;
+    renderInteractiveGridSVG(cfg);
+  }
+
+  function toggleGridPaint(axis) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.paintConfig) return;
+    playTone("slash");
+    if (axis === "row") currentSession.paintedRow = !currentSession.paintedRow;
+    if (axis === "col") currentSession.paintedCol = !currentSession.paintedCol;
+    renderInteractiveGridSVG(q.paintConfig);
+  }
+
+  function renderInteractiveGridSVG(cfg) {
+    const { rows, cols, targetRows, targetCols } = cfg;
+    const cellW = 48;
+    const cellH = 40;
+    const pad = 14;
+    const svgW = cols * cellW + pad * 2;
+    const svgH = rows * cellH + pad * 2;
+
+    let cells = "";
+    let overlapCount = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = pad + c * cellW;
+        const y = pad + r * cellH;
+        const isRowPainted = currentSession.paintedRow && r < targetRows;
+        const isColPainted = currentSession.paintedCol && c < targetCols;
+
+        let fill = "#FFFFFF";
+        if (isRowPainted && isColPainted) {
+          fill = "#34D399";
+          overlapCount++;
+        } else if (isRowPainted) {
+          fill = "#93C5FD";
+        } else if (isColPainted) {
+          fill = "#FDE047";
+        }
+
+        cells += `<rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" fill="${fill}" stroke="#334155" stroke-width="2" />`;
+        if (isRowPainted && isColPainted) {
+          cells += `<text x="${x + cellW / 2}" y="${y + cellH / 2 + 5}" text-anchor="middle" font-size="15" font-weight="900" fill="#064E3B">★</text>`;
+        }
+      }
+    }
+
+    document.getElementById("interactiveGridSvgWrap").innerHTML = `
+      <svg viewBox="0 0 ${svgW} ${svgH}" class="w-48 sm:w-56 h-auto">
+        ${cells}
+      </svg>
+    `;
+
+    const noteEl = document.getElementById("paintFeedbackNote");
+    if (currentSession.paintedRow && currentSession.paintedCol) {
+      const totalCells = rows * cols;
+      noteEl.innerHTML = `重疊綠色有 ${overlapCount} 格（共 ${totalCells} 格），即 ${formatMathHTML(`${overlapCount}/${totalCells}`)}，記得「約至最簡」再發射答案！`;
+    } else {
+      noteEl.textContent = "塗滿兩種顏色後，數一數「綠色重疊格數 ÷ 總格數」並約至最簡！";
+    }
+  }
+
+  // ---------- 玩法 C：通分母魔法鍋 (common_den) ----------
+  function setupCommonDenArena(cfg) {
+    document.getElementById("commonDenArena").classList.remove("hidden");
+    renderCommonDenView(cfg);
+  }
+
+  function renderCommonDenView(cfg) {
+    const exprEl = document.getElementById("commonDenExpr");
+    const choicesEl = document.getElementById("commonDenChoices");
+    const resultEl = document.getElementById("commonDenConverted");
+
+    const f0 = cfg.fractions[0];
+    const f1 = cfg.fractions[1];
+    const f0Html = buildFracHtml(f0.num, f0.den, f0.whole || "");
+    const f1Html = buildFracHtml(f1.num, f1.den, f1.whole || "");
+
+    exprEl.innerHTML = `
+      <div class="flex items-center justify-center gap-3 text-2xl sm:text-3xl font-black text-slate-900">
+        ${f0Html}
+        <span class="text-emerald-600">${escapeHtml(cfg.operator)}</span>
+        ${f1Html}
+      </div>
+    `;
+
+    const solved = currentSession.chosenLcm === cfg.correctLcm;
+
+    choicesEl.innerHTML = cfg.lcmChoices
+      .map((val) => {
+        const isCorrectPicked = solved && val === cfg.correctLcm;
+        return `
+          <button type="button" onclick="pickCommonDenominator(${val})" ${solved ? "disabled" : ""}
+            class="px-5 py-3 rounded-2xl font-black text-lg sm:text-xl border-2 btn-3d transition ${
+              isCorrectPicked
+                ? "bg-emerald-500 border-emerald-700 text-white scale-105"
+                : solved
+                ? "bg-slate-100 border-slate-200 text-slate-400 opacity-50"
+                : "bg-white hover:bg-emerald-50 border-emerald-300 text-emerald-900"
+            }">
+            分母 ${val}
+          </button>
+        `;
+      })
+      .join("");
+
+    if (solved && cfg.converted) {
+      const c0 = cfg.converted[0];
+      const c1 = cfg.converted[1];
+      const c0Html = buildFracHtml(c0.num, c0.den, c0.whole || "");
+      const c1Html = buildFracHtml(c1.num, c1.den, c1.whole || "");
+      resultEl.classList.remove("hidden");
+      resultEl.innerHTML = `
+        <div class="bg-white rounded-2xl p-3.5 border-2 border-emerald-300 text-center space-y-2 animate-pop">
+          <div class="text-xs font-black text-emerald-700">
+            ✨ 通分成功！分子分母同乘倍數（左邊 ×${c0.factor}，右邊 ×${c1.factor}）
+          </div>
+          <div class="flex items-center justify-center gap-3 text-xl sm:text-2xl font-black text-slate-900">
+            ${c0Html}
+            <span class="text-emerald-600">${escapeHtml(cfg.operator)}</span>
+            ${c1Html}
+            <span class="text-slate-400">＝ ？</span>
+          </div>
+          <div class="text-xs font-bold text-emerald-700">炮台已解鎖！快發射最後約至最簡嘅答案！</div>
+        </div>
+      `;
+    } else {
+      resultEl.classList.add("hidden");
+      resultEl.innerHTML = "";
+    }
+  }
+
+  function pickCommonDenominator(val) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.commonDenConfig || currentSession.answeredCurrent) return;
+    const cfg = q.commonDenConfig;
+
+    if (val === cfg.correctLcm) {
+      playTone("pop");
+      currentSession.chosenLcm = val;
+      renderCommonDenView(cfg);
+      document.getElementById("cannonLockHint").classList.add("hidden");
+      unlockCannons();
+      showToast(`🧪 啱晒！最小公倍數通分母係 ${val}，炮台已解鎖！`);
+    } else {
+      playTone("wrong");
+      const d0 = cfg.fractions[0].den;
+      const d1 = cfg.fractions[1].den;
+      if (val % d0 === 0 && val % d1 === 0) {
+        showToast(`💡 ${val} 係公倍數，但未係「最細」喎！試下搵最小公倍數 ${cfg.correctLcm}！`);
+      } else {
+        showToast(`⚠️ ${val} 唔可以同時被 ${d0} 同 ${d1} 整除，唔可以做通分母呀！`);
+      }
+    }
+  }
+
+  // ---------- 玩法 D：圖形割補／分割拖拉互動 (shape_split) ----------
+  function setupShapeSplitArena(cfg) {
+    const arena = document.getElementById("shapeSplitArena");
+    arena.classList.remove("hidden");
+    document.getElementById("shapeSplitInstruction").textContent = cfg.instruction || "拖拉或點擊機關完成圖形變身！";
+    renderShapeSplitSVG(cfg);
+  }
+
+  function completeShapeSplit() {
+    if (currentSession.shapeSolved) return;
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.shapeConfig) return;
+    playTone("slash");
+    currentSession.shapeSolved = true;
+    renderShapeSplitSVG(q.shapeConfig);
+    document.getElementById("cannonLockHint").classList.add("hidden");
+    unlockCannons();
+    showToast("✂️ 圖形機關破解成功！睇清尺寸發射能量炮！");
+  }
+
+  function renderShapeSplitSVG(cfg) {
+    const wrap = document.getElementById("shapeSplitSvgWrap");
+    const statusBadge = document.getElementById("shapeSplitStatus");
+    const actionBtn = document.getElementById("shapeSplitActionBtn");
+    const solved = currentSession.shapeSolved;
+
+    if (solved) {
+      statusBadge.textContent = "✅ 變身完成！已解鎖炮台";
+      statusBadge.className = "px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-black";
+      actionBtn.classList.add("hidden");
+    } else {
+      statusBadge.textContent = "👆 可拖拉或點擊圖形機關";
+      statusBadge.className = "px-3 py-1 rounded-full bg-amber-500 text-white text-xs font-black";
+      actionBtn.classList.remove("hidden");
+    }
+
+    if (cfg.mode === "cut_move") {
+      // 平行四邊形割補變長方形
+      actionBtn.textContent = "✂️ 一鍵割補變長方形";
+      const pieceTransform = solved ? "translate(170, 0)" : "translate(0, 0)";
+      wrap.innerHTML = `
+        <svg id="shapeInteractiveSvg" viewBox="0 0 360 175" class="w-full max-w-sm h-auto shape-drag-stage">
+          <!-- 右側長方形補位虛線框 -->
+          <polygon points="240,30 290,30 240,130" fill="${solved ? "#FEF3C7" : "none"}" stroke="#F59E0B" stroke-width="2.5" stroke-dasharray="6,4" />
+          <!-- 主體梯形部分 (平行四邊形右半部) -->
+          <polygon points="70,30 240,30 240,130 20,130" fill="#BAE6FD" stroke="#0284C7" stroke-width="3" style="display:none"/>
+          <polygon points="70,30 240,30 190,130 70,130" fill="#BAE6FD" stroke="#0284C7" stroke-width="3" />
+          <!-- 右下補完直角三角形空白處（原平行四邊形本體）-->
+          <polygon points="240,30 240,130 190,130" fill="#BAE6FD" stroke="#0284C7" stroke-width="3" style="display:none"/>
+          <!-- 簡潔正確幾何：平行四邊形頂 (70,30)-(240,30)，底 (20,130)-(190,130) -->
+          <polygon points="70,30 240,30 190,130 70,130" fill="#BAE6FD" stroke="#0284C7" stroke-width="3" />
+          <!-- 垂直高虛線與直角符號 -->
+          <line x1="70" y1="30" x2="70" y2="130" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="5,3" />
+          <rect x="70" y="118" width="12" height="12" fill="none" stroke="#DC2626" stroke-width="2" />
+          <!-- 可拖拉／點擊的左邊三角形 (20,130)-(70,30)-(70,130) 移去右邊 (190,130)-(240,30)-(240,130) -->
+          <g id="dragPieceGroup" transform="${pieceTransform}" class="${solved ? "" : "draggable-piece"}">
+            <polygon points="20,130 70,30 70,130" fill="#FDBA74" stroke="#EA580C" stroke-width="3" />
+            <text x="53" y="106" text-anchor="middle" font-size="12" font-weight="900" fill="#9A3412">${solved ? "✓" : "拖我"}</text>
+          </g>
+          <!-- 尺寸標示 -->
+          <text x="80" y="84" font-size="14" font-weight="900" fill="#DC2626">高 ${cfg.height} cm</text>
+          <text x="155" y="155" text-anchor="middle" font-size="14" font-weight="900" fill="#0369A1">${solved ? `長方形長 ${cfg.base} cm` : `底 ${cfg.base} cm`}</text>
+          <text x="228" y="84" font-size="13" font-weight="800" fill="#64748B">${solved ? "" : `斜邊 ${cfg.slant} cm`}</text>
+        </svg>
+      `;
+      if (!solved) attachDragOrTapHandler("dragPieceGroup", 170, 0);
+    } else if (cfg.mode === "double_tri") {
+      // 兩個相同三角形拼成平行四邊形
+      actionBtn.textContent = "🧩 一鍵拼合兩個三角形";
+      const pieceTransform = solved ? "translate(-95, 0)" : "translate(0, 0)";
+      wrap.innerHTML = `
+        <svg id="shapeInteractiveSvg" viewBox="0 0 360 175" class="w-full max-w-sm h-auto shape-drag-stage">
+          <!-- 虛線目標框 -->
+          <polygon points="105,35 235,35 195,135" fill="none" stroke="#D97706" stroke-width="2.5" stroke-dasharray="6,4" />
+          <!-- 原三角形 -->
+          <polygon points="45,135 105,35 195,135" fill="#A5F3FC" stroke="#0891B2" stroke-width="3" />
+          <line x1="105" y1="35" x2="105" y2="135" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="5,3" />
+          <rect x="105" y="123" width="12" height="12" fill="none" stroke="#DC2626" stroke-width="2" />
+          <text x="114" y="96" font-size="13" font-weight="900" fill="#DC2626">高 ${cfg.height} cm</text>
+          <text x="120" y="156" text-anchor="middle" font-size="14" font-weight="900" fill="#0E7490">底 ${cfg.base} cm</text>
+          <!-- 可拖拉複製三角形 (初始向右偏 +95) -->
+          <g id="dragPieceGroup" transform="${pieceTransform}" class="${solved ? "" : "draggable-piece"}">
+            <polygon points="200,35 330,35 290,135" fill="#FDE68A" stroke="#D97706" stroke-width="3" />
+            <text x="275" y="75" text-anchor="middle" font-size="12" font-weight="900" fill="#92400E">${solved ? "拼成平行四邊形!" : "拖向左邊拼合"}</text>
+          </g>
+        </svg>
+      `;
+      if (!solved) attachDragOrTapHandler("dragPieceGroup", -95, 0);
+    } else {
+      // split_compound: L 形多邊形分割
+      actionBtn.textContent = "✂️ 點擊剪開成兩個長方形";
+      wrap.innerHTML = `
+        <svg id="shapeInteractiveSvg" viewBox="0 0 340 190" class="w-full max-w-sm h-auto shape-drag-stage">
+          ${
+            solved
+              ? `
+                <!-- 已分割成 A + B 兩塊清晰長方形 -->
+                <rect x="50" y="25" width="76" height="125" fill="#BAE6FD" stroke="#0284C7" stroke-width="3" />
+                <text x="88" y="88" text-anchor="middle" font-size="15" font-weight="900" fill="#0369A1">A: 4×10</text>
+                <rect x="138" y="87" width="132" height="63" fill="#FBCFE8" stroke="#DB2777" stroke-width="3" />
+                <text x="204" y="122" text-anchor="middle" font-size="14" font-weight="900" fill="#9D174D">B: (11-4)=7 × 5</text>
+                <text x="88" y="18" text-anchor="middle" font-size="13" font-weight="900" fill="#0369A1">4 cm</text>
+                <text x="34" y="92" text-anchor="middle" font-size="13" font-weight="900" fill="#0369A1">10cm</text>
+                <text x="204" y="170" text-anchor="middle" font-size="13" font-weight="900" fill="#9D174D">底 = 11 - 4 = 7 cm</text>
+                <text x="292" y="122" text-anchor="middle" font-size="13" font-weight="900" fill="#9D174D">5cm</text>
+              `
+              : `
+                <!-- 完整 L 形 -->
+                <path d="M55,25 L131,25 L131,87 L263,87 L263,150 L55,150 Z" fill="#E0E7FF" stroke="#4338CA" stroke-width="3" />
+                <!-- 虛線分割線與可點擊剪刀 -->
+                <line x1="131" y1="87" x2="131" y2="150" stroke="#EF4444" stroke-width="3.5" stroke-dasharray="6,4" />
+                <g id="dragPieceGroup" class="draggable-piece" style="cursor:pointer">
+                  <circle cx="131" cy="118" r="18" fill="#FEF08A" stroke="#EF4444" stroke-width="2.5" />
+                  <text x="131" y="124" text-anchor="middle" font-size="18">✂️</text>
+                </g>
+                <text x="93" y="18" text-anchor="middle" font-size="13" font-weight="900" fill="#1E293B">4 cm</text>
+                <text x="34" y="92" text-anchor="middle" font-size="13" font-weight="900" fill="#1E293B">10 cm</text>
+                <text x="159" y="172" text-anchor="middle" font-size="13" font-weight="900" fill="#1E293B">總底 11 cm</text>
+                <text x="288" y="122" text-anchor="middle" font-size="13" font-weight="900" fill="#1E293B">5 cm</text>
+              `
+          }
+        </svg>
+      `;
+      if (!solved) {
+        const scissor = document.getElementById("dragPieceGroup");
+        if (scissor) scissor.addEventListener("click", completeShapeSplit);
+      }
+    }
+  }
+
+  function attachDragOrTapHandler(groupId, targetDx, targetDy) {
+    const svg = document.getElementById("shapeInteractiveSvg");
+    const piece = document.getElementById(groupId);
+    if (!svg || !piece) return;
+
+    let dragging = false;
+    let movedDist = 0;
+    let startClientX = 0;
+    let startClientY = 0;
+
+    piece.addEventListener("pointerdown", (e) => {
+      if (currentSession.shapeSolved) return;
+      dragging = true;
+      movedDist = 0;
+      startClientX = e.clientX;
+      startClientY = e.clientY;
+      piece.classList.add("dragging");
+      if (piece.setPointerCapture) {
+        try { piece.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      e.preventDefault();
+    });
+
+    piece.addEventListener("pointermove", (e) => {
+      if (!dragging || currentSession.shapeSolved) return;
+      const rect = svg.getBoundingClientRect();
+      const vb = svg.viewBox.baseVal;
+      const scaleX = vb.width / rect.width;
+      const dx = (e.clientX - startClientX) * scaleX;
+      movedDist = Math.abs(dx);
+
+      // 限制拖拉方向朝目標位移
+      const clampedX = targetDx >= 0 ? Math.max(0, Math.min(targetDx, dx)) : Math.min(0, Math.max(targetDx, dx));
+      piece.setAttribute("transform", `translate(${clampedX}, 0)`);
+
+      if (Math.abs(clampedX - targetDx) < 35) {
+        dragging = false;
+        piece.classList.remove("dragging");
+        completeShapeSplit();
+      }
+    });
+
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      piece.classList.remove("dragging");
+      // 若學生直接輕點該幾何塊（移動距離少於 8px），貼心支援一鍵自動割補！
+      if (movedDist < 8) {
+        completeShapeSplit();
+      } else if (!currentSession.shapeSolved) {
+        piece.setAttribute("transform", "translate(0, 0)");
+      }
+    };
+
+    piece.addEventListener("pointerup", endDrag);
+    piece.addEventListener("pointercancel", endDrag);
+  }
+
+  // ---------- 能量炮選項渲染與解鎖 ----------
+  function renderCannonOptions(q, locked) {
+    const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
+    const optGrid = document.getElementById("optionsGrid");
+    optGrid.innerHTML = "";
+
+    const letters = ["A", "B", "C", "D"];
+    shuffledOptions.forEach((optText, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.value = optText;
+      btn.disabled = locked;
+      btn.className = `option-btn w-full p-4 rounded-2xl border-2 text-left flex items-center gap-3.5 transition btn-3d ${
+        locked
+          ? "bg-slate-100 border-slate-200 opacity-50 cursor-not-allowed"
+          : "bg-slate-50 hover:bg-indigo-50 border-slate-200 hover:border-indigo-400"
+      }`;
+      btn.innerHTML = `
+        <span class="w-9 h-9 rounded-xl bg-white border border-slate-300 text-slate-700 font-black flex items-center justify-center shrink-0 text-sm">
+          ${letters[i]}
+        </span>
+        <span class="text-lg sm:text-xl font-black text-slate-900">
+          ${formatMathHTML(optText)}
+        </span>
+      `;
+      btn.onclick = () => handleOptionSelect(btn, optText);
+      optGrid.appendChild(btn);
+    });
+  }
+
+  function unlockCannons() {
+    document.querySelectorAll(".option-btn").forEach((btn) => {
+      btn.disabled = false;
+      btn.classList.remove("bg-slate-100", "border-slate-200", "opacity-50", "cursor-not-allowed");
+      btn.classList.add("bg-slate-50", "hover:bg-indigo-50", "border-slate-200", "hover:border-indigo-400", "animate-pop");
+    });
+  }
+
+  // =========================================================================
+  // 10. 作答攻擊判定與勇者道具技能
+  // =========================================================================
+  function handleOptionSelect(btnEl, selectedValue) {
+    if (currentSession.answeredCurrent) return;
+    const q = currentSession.questions[currentSession.currentIndex];
+    const feedbackBox = document.getElementById("feedbackBox");
+    const fbIcon = document.getElementById("feedbackIcon");
+    const fbTitle = document.getElementById("feedbackTitle");
+    const fbBody = document.getElementById("feedbackBody");
+
+    if (selectedValue === q.answer) {
+      currentSession.answeredCurrent = true;
+      if (speedTimerInterval) clearInterval(speedTimerInterval);
+      playTone("laser");
+
+      btnEl.classList.remove("bg-slate-50", "border-slate-200", "hover:bg-indigo-50");
+      btnEl.classList.add("bg-emerald-100", "border-emerald-500", "text-emerald-950");
+      document.querySelectorAll(".option-btn").forEach((b) => (b.disabled = true));
+
+      const elapsed = (Date.now() - currentSession.questionStartTime) / 1000;
+      const speedBonus = elapsed <= 12.5 ? 50 : elapsed <= 25 ? 25 : 0;
+      let earnedCoins = 50 + speedBonus;
+
+      if (!currentSession.hasFailedCurrent) {
+        currentSession.firstTryCorrect++;
+        currentSession.combo++;
+        if (currentSession.combo > currentSession.maxCombo) {
+          currentSession.maxCombo = currentSession.combo;
+        }
+        if (currentSession.combo >= 2) {
+          earnedCoins += currentSession.combo * 15;
+        }
+        if (currentSession.mode === "clinic") {
+          userSave.mistakes = userSave.mistakes.filter((id) => id !== q.id);
+        }
+      }
+
+      currentSession.sessionCoins += earnedCoins;
+      userSave.coins += earnedCoins;
+      saveProgress();
+      document.getElementById("headerCoins").textContent = userSave.coins;
+
+      document.getElementById("monsterHpText").textContent = "0% (擊倒!)";
+      document.getElementById("monsterHpBar").style.width = "0%";
+      const monsterBox = document.getElementById("monsterBox");
+      monsterBox.classList.add("animate-shake");
+      setTimeout(() => monsterBox.classList.remove("animate-shake"), 400);
+      document.getElementById("monsterSprite").innerHTML = getMonsterVisualHTML("slime", true);
+
+      const dmgOverlay = document.getElementById("damageOverlay");
+      dmgOverlay.innerHTML = `<div class="damage-floater text-2xl sm:text-3xl font-black text-amber-300 drop-shadow-md">-999 HP! (+${earnedCoins}🪙)</div>`;
+
+      feedbackBox.className = "mt-5 rounded-2xl p-4 sm:p-5 border-2 bg-emerald-50 border-emerald-300 text-emerald-950 animate-pop";
+      fbIcon.textContent = "💥";
+      fbTitle.textContent = `漂亮一擊！討伐成功！（獲得 +${earnedCoins} 金幣）`;
+      fbBody.innerHTML = q.hintSteps && q.hintSteps.length > 0
+        ? formatMathHTML(q.hintSteps[q.hintSteps.length - 1])
+        : "完美命中弱點！繼續向前推進！";
+
+      const nextBtn = document.getElementById("nextBtn");
+      const isLast = currentSession.currentIndex === currentSession.questions.length - 1;
+      document.getElementById("nextBtnText").textContent = isLast ? "領取討伐戰利品" : "追擊下一隻怪獸";
+      nextBtn.classList.remove("hidden");
+
+      updateBattleHud();
+    } else {
+      currentSession.hasFailedCurrent = true;
+      currentSession.combo = 0;
+
+      if (!userSave.mistakes.includes(q.id)) {
+        userSave.mistakes.push(q.id);
+        saveProgress();
+      }
+
+      btnEl.disabled = true;
+      btnEl.classList.remove("bg-slate-50", "border-slate-200", "hover:bg-indigo-50");
+      btnEl.classList.add("bg-rose-100", "border-rose-400", "opacity-70", "animate-shake");
+
+      if (currentSession.shieldActive) {
+        playTone("shield");
+        currentSession.shieldActive = false;
+        showToast("🛡️ 魔法護盾成功抵擋咗怪獸嘅反擊！無扣血！");
+      } else {
+        playTone("wrong");
+        currentSession.heroHp = Math.max(20, currentSession.heroHp - 20);
+        const arena = document.getElementById("battleArena");
+        arena.classList.add("animate-shake");
+        setTimeout(() => arena.classList.remove("animate-shake"), 400);
+      }
+
+      updateBattleHud();
+
+      if (q.commonMistake && selectedValue === q.commonMistake && q.mistakeFeedback) {
+        feedbackBox.className = "mt-5 rounded-2xl p-4 sm:p-5 border-2 bg-amber-50 border-amber-400 text-amber-950 animate-pop";
+        fbIcon.textContent = "⚠️";
+        fbTitle.textContent = "差少少就中怪獸陷阱啦！老師一對一防伏提醒：";
+        fbBody.innerHTML = formatMathHTML(q.mistakeFeedback);
+      } else {
+        feedbackBox.className = "mt-5 rounded-2xl p-4 sm:p-5 border-2 bg-rose-50 border-rose-300 text-rose-950 animate-pop";
+        fbIcon.textContent = "💥";
+        fbTitle.textContent = "炮彈射偏咗！再瞄準一次！";
+        fbBody.textContent = "可以用「💡 精靈提示」或者「🔍 透視鏡」幫手鎖定目標！";
+      }
+    }
+  }
+
+  function revealNextHint() {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q.hintSteps || currentSession.hintsRevealed >= q.hintSteps.length) return;
+
+    const stepText = q.hintSteps[currentSession.hintsRevealed];
+    currentSession.hintsRevealed++;
+
+    document.getElementById("hintsBox").classList.remove("hidden");
+    const li = document.createElement("li");
+    li.className = "p-2.5 rounded-xl bg-white border border-sky-100 shadow-2xs animate-pop";
+    li.innerHTML = formatMathHTML(stepText);
+    document.getElementById("hintsList").appendChild(li);
+
+    const total = q.hintSteps.length;
+    const hintBtn = document.getElementById("hintBtn");
+    document.getElementById("hintBtnText").textContent = `精靈提示 (${currentSession.hintsRevealed}/${total})`;
+    if (currentSession.hintsRevealed >= total) {
+      hintBtn.disabled = true;
+      hintBtn.classList.add("opacity-50");
+    }
+  }
+
+  function useFiftyFifty() {
+    if (currentSession.fiftyFiftyLeft <= 0 || currentSession.answeredCurrent) return;
+    const q = currentSession.questions[currentSession.currentIndex];
+    const wrongBtns = Array.from(document.querySelectorAll(".option-btn")).filter(
+      (btn) => !btn.disabled && btn.dataset.value !== q.answer
+    );
+    if (wrongBtns.length === 0) {
+      showToast("炮台尚未解鎖或已無多餘干擾項！");
+      return;
+    }
+
+    playTone("slash");
+    currentSession.fiftyFiftyLeft--;
+    const toRemove = wrongBtns.sort(() => Math.random() - 0.5).slice(0, 2);
+    toRemove.forEach((btn) => {
+      btn.disabled = true;
+      btn.classList.add("opacity-30", "line-through");
+    });
+
+    updateBattleHud();
+    showToast("🔍 透視鏡發動！已幫你消除兩個干擾選項！");
+  }
+
+  function useShieldItem() {
+    if (currentSession.shieldsLeft <= 0 || currentSession.shieldActive || currentSession.answeredCurrent) return;
+    playTone("shield");
+    currentSession.shieldsLeft--;
+    currentSession.shieldActive = true;
+    updateBattleHud();
+    showToast("🛡️ 魔法護盾已啟動！下次答錯唔會扣血！");
+  }
+
+  function nextQuestion() {
+    if (currentSession.currentIndex < currentSession.questions.length - 1) {
+      currentSession.currentIndex++;
+      renderCurrentQuestion();
+    } else {
+      finishQuizSession();
+    }
+  }
+
+  // =========================================================================
+  // 11. 關卡結算與返回大廳
+  // =========================================================================
+  function finishQuizSession() {
+    if (speedTimerInterval) clearInterval(speedTimerInterval);
+    playTone("win");
+
+    document.getElementById("quizView").classList.add("hidden");
+    document.getElementById("resultView").classList.remove("hidden");
+
+    const total = currentSession.questions.length;
+    const correct = currentSession.firstTryCorrect;
+    const ratio = total > 0 ? correct / total : 0;
+
+    let starsEarned = 1;
+    if (ratio >= 0.85) starsEarned = 3;
+    else if (ratio >= 0.5) starsEarned = 2;
+
+    if (currentSession.mode === "topic" && currentSession.topicId) {
+      const prev = userSave.stars[currentSession.topicId] || 0;
+      if (starsEarned > prev) {
+        userSave.stars[currentSession.topicId] = starsEarned;
+        saveProgress();
+      }
+    }
+
+    document.getElementById("resultStarsDisplay").textContent =
+      "⭐".repeat(starsEarned) + "☆".repeat(3 - starsEarned);
+
+    document.getElementById("resultHeadline").textContent =
+      starsEarned === 3
+        ? "傳說級大勝利！三星完美討伐！"
+        : starsEarned === 2
+        ? "精彩勝利！距離三星只差一步！"
+        : "討伐完成！睇完秘笈再挑戰一次會更勁！";
+
+    document.getElementById("resultSubtext").textContent =
+      currentSession.mode === "clinic"
+        ? "錯題急症室復仇成功，一擊必殺嘅怪獸已經從錯題本移除！"
+        : "金幣同星星已經存入你嘅勇者檔案，返大廳睇下解鎖咗新稱號未！";
+
+    document.getElementById("statFirstTry").textContent = `${correct} / ${total}`;
+    document.getElementById("statMaxCombo").textContent = `${currentSession.maxCombo} 🔥`;
+    document.getElementById("statEarnedCoins").textContent = `+${currentSession.sessionCoins} 🪙`;
+    document.getElementById("statEarnedStars").textContent = `${starsEarned} ⭐`;
+  }
+
+  function retryCurrentTopic() {
+    if (currentSession.mode === "clinic") {
+      startMistakeClinic();
+    } else if (currentSession.topicId) {
+      const topic = topicsData.find((t) => t.topicId === currentSession.topicId);
+      if (topic) {
+        const ordered = JSON.parse(JSON.stringify(topic.questions)).sort((a, b) => (a.level || 1) - (b.level || 1));
+        startQuizSession("topic", topic.topicId, ordered);
+      }
+    }
+  }
+
+  function goHome() {
+    if (speedTimerInterval) clearInterval(speedTimerInterval);
+    document.getElementById("quizView").classList.add("hidden");
+    document.getElementById("resultView").classList.add("hidden");
+    document.getElementById("hubView").classList.remove("hidden");
+    renderHub();
+  }
+
+  // =========================================================================
+  // 12. 教師題庫 JSON 檢視、匯入與即時熱更新工具
+  // =========================================================================
+  function openTeacherModal() {
+    document.getElementById("jsonEditorArea").value = JSON.stringify(topicsData, null, 2);
+    document.getElementById("jsonStatusMsg").textContent =
+      "提示：JSON 內可用 \"2/3\" 或 \"2 1/4\"，引擎會自動轉為標準上下直式分數。亦可直接匯入單張新課題卡帶 JSON！";
+    document.getElementById("jsonStatusMsg").className = "text-xs font-bold mt-2 text-slate-500";
+    document.getElementById("teacherModal").classList.remove("hidden");
+  }
+
+  function closeTeacherModal() {
+    document.getElementById("teacherModal").classList.add("hidden");
+  }
+
+  function applyCustomJson() {
+    const raw = document.getElementById("jsonEditorArea").value;
+    const statusEl = document.getElementById("jsonStatusMsg");
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        topicsData = parsed;
+      } else if (parsed && typeof parsed === "object" && parsed.topicId && Array.isArray(parsed.questions)) {
+        // 若老師貼入單張卡帶物件，自動新增或替換對應 topicId
+        const idx = topicsData.findIndex((t) => t.topicId === parsed.topicId);
+        if (idx >= 0) topicsData[idx] = parsed;
+        else topicsData.push(parsed);
+      } else {
+        throw new Error("格式必須為課題陣列 Array，或含 topicId 與 questions 之單張課題物件。");
+      }
+      closeTeacherModal();
+      goHome();
+      showToast("✅ 題庫卡帶已成功載入並更新！");
+    } catch (err) {
+      statusEl.textContent = `❌ JSON 格式錯誤：${err.message}`;
+      statusEl.className = "text-xs font-bold mt-2 text-rose-600";
+    }
+  }
+
+  function handleJsonFileUpload(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      document.getElementById("jsonEditorArea").value = e.target.result;
+      document.getElementById("jsonStatusMsg").textContent = `已讀取檔案：${file.name}，請點擊「套用 JSON 並更新」。`;
+      document.getElementById("jsonStatusMsg").className = "text-xs font-bold mt-2 text-indigo-600";
+    };
+    reader.readAsText(file, "UTF-8");
+  }
+
+  async function resetDefaultJson() {
+    await loadAllCartridges();
+    document.getElementById("jsonEditorArea").value = JSON.stringify(topicsData, null, 2);
+    const statusEl = document.getElementById("jsonStatusMsg");
+    statusEl.textContent = "已重新從課題卡帶檔案還原預設題庫。";
+    statusEl.className = "text-xs font-bold mt-2 text-emerald-600";
+  }
+
+  function resetStudentProgress() {
+    userSave = { stars: {}, mistakes: [], coins: 0 };
+    saveProgress();
+    closeTeacherModal();
+    goHome();
+    showToast("🧹 已清除學生金幣、星星與錯題紀錄");
+  }
+
+  function showToast(msg) {
+    const toast = document.createElement("div");
+    toast.className =
+      "fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl font-bold text-sm animate-pop text-center max-w-[90vw]";
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.remove();
+    }, 2600);
+  }
+
+  // 匯出全域 API 供 HTML onclick 呼叫
+  window.goHome = goHome;
+  window.toggleSound = toggleSound;
+  window.prepareTopic = prepareTopic;
+  window.openCheatSheetModal = openCheatSheetModal;
+  window.openCheatSheetForTopic = openCheatSheetForTopic;
+  window.closeCheatSheetModal = closeCheatSheetModal;
+  window.downloadCuteNoteImage = downloadCuteNoteImage;
+  window.confirmStartQuiz = confirmStartQuiz;
+  window.startMistakeClinic = startMistakeClinic;
+  window.toggleGridPaint = toggleGridPaint;
+  window.pickCommonDenominator = pickCommonDenominator;
+  window.completeShapeSplit = completeShapeSplit;
+  window.revealNextHint = revealNextHint;
+  window.useFiftyFifty = useFiftyFifty;
+  window.useShieldItem = useShieldItem;
+  window.nextQuestion = nextQuestion;
+  window.retryCurrentTopic = retryCurrentTopic;
+  window.openTeacherModal = openTeacherModal;
+  window.closeTeacherModal = closeTeacherModal;
+  window.applyCustomJson = applyCustomJson;
+  window.handleJsonFileUpload = handleJsonFileUpload;
+  window.resetDefaultJson = resetDefaultJson;
+  window.resetStudentProgress = resetStudentProgress;
+
+  // 啟動初始化
+  window.addEventListener("DOMContentLoaded", async () => {
+    loadProgress();
+    await loadAllCartridges();
+    renderHub();
+  });
+})();

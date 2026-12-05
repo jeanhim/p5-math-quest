@@ -1,0 +1,196 @@
+{
+  "topicId": "p5_fraction_mul",
+  "topicTitle": "分數乘法怪獸討伐戰",
+  "unitName": "五年級下學期 · 單元二",
+  "icon": "🍕",
+  "themeColor": "indigo",
+  "description": "掌握方格圖意、交叉約簡及帶分數乘法，擊敗分數怪獸！",
+  "cheatSheetImage": "images/cheat_sheet_01.png",
+  "cheatSheetTitle": "分數乘法 · 可愛手繪筆記卡",
+  "cheatSheetCards": [
+    {
+      "badge": "絕招 1",
+      "color": "sky",
+      "title": "斜線交叉約簡法（先約後乘！）",
+      "body": "見到分子同分母有公因數，先用斜線劃走約簡，數字變細就唔會計錯，亦唔怕忘記約至最簡！",
+      "example": "2/3 × 3/4 = 1/2"
+    },
+    {
+      "badge": "絕招 2",
+      "color": "amber",
+      "title": "帶分數必須先變身「假分數」！",
+      "body": "千祈唔可以「整數乘整數、分數乘分數」！記住口訣：分母 × 整數 + 分子，化為假分數先好乘！",
+      "example": "2 1/4 × 1 1/3 = 9/4 × 4/3 = 3"
+    },
+    {
+      "badge": "絕招 3",
+      "color": "pink",
+      "title": "應用題看清「用去」定「餘下」！",
+      "body": "題目問「還餘下」幾多時，記得先用 1 - 3/8 = 5/8 再乘，或者計完用去幾多再用原本減返！",
+      "example": "1 3/5 × (1 - 3/8) = 8/5 × 5/8 = 1"
+    }
+  ],
+  "locked": false,
+  "questions": [
+    {
+      "id": "fm_01",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "grid_paint",
+      "monster": {
+        "type": "slime",
+        "name": "方格塗色史萊姆",
+        "taunt": "「先幫我塗出 2/3 同 3/4 嘅重疊區先啦！」"
+      },
+      "paintConfig": {
+        "rows": 3,
+        "cols": 4,
+        "targetRows": 2,
+        "targetCols": 3,
+        "labelA": "2/3",
+        "labelB": "3/4"
+      },
+      "question": "先點擊下方按鈕塗色，觀察重疊綠色部分，再發射 2/3 × 3/4 嘅最簡答案！",
+      "options": ["1/2", "6/12", "5/7", "2/4"],
+      "answer": "1/2",
+      "commonMistake": "6/12",
+      "mistakeFeedback": "你數到 6 格重疊（6/12）好準確！不過史萊姆怕「最簡分數」，將分子分母同時除以 6 再約至最簡！",
+      "hintSteps": [
+        "步驟 1：3 × 4 總共有 12 格，雙重塗色重疊咗 6 格，即係 6/12。",
+        "步驟 2：將 6/12 嘅分子分母同時除以 6，約至最簡得出 1/2。"
+      ]
+    },
+    {
+      "id": "fm_02",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "slash_cancel",
+      "monster": {
+        "type": "golem",
+        "name": "交叉約簡石巨人",
+        "taunt": "「唔先用劍斬開公因數，你嘅炮彈係打唔穿我嘅！」"
+      },
+      "slashConfig": {
+        "fractions": [
+          { "num": 4, "den": 9 },
+          { "num": 3, "den": 10 }
+        ],
+        "pairs": [
+          { "pairId": "p1", "newNum": 2, "newDen": 5 },
+          { "pairId": "p2", "newNum": 1, "newDen": 3 }
+        ],
+        "bubbleMap": {
+          "f0_num": { "pairId": "p1", "reduced": 2 },
+          "f1_den": { "pairId": "p1", "reduced": 5 },
+          "f1_num": { "pairId": "p2", "reduced": 1 },
+          "f0_den": { "pairId": "p2", "reduced": 3 }
+        }
+      },
+      "question": "計算 4/9 × 3/10 ：先點擊可約簡嘅分子分母氣泡揮劍斬擊，再發射答案！",
+      "options": ["2/15", "12/90", "7/19", "4/15"],
+      "answer": "2/15",
+      "commonMistake": "12/90",
+      "mistakeFeedback": "12/90 未約至最簡呀！睇下剛才斬擊後剩低嘅數字：分子 2 × 1，分母 3 × 5！",
+      "hintSteps": [
+        "步驟 1：分子 4 同分母 10 同時除以 2，變成 2 同 5。",
+        "步驟 2：分子 3 同分母 9 同時除以 3，變成 1 同 3。",
+        "步驟 3：分子 2 × 1 = 2，分母 3 × 5 = 15，答案係 2/15。"
+      ]
+    },
+    {
+      "id": "fm_03",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "slash_cancel",
+      "monster": {
+        "type": "slime",
+        "name": "整數乘分數幽靈",
+        "taunt": "「把 12 睇成 12/1，搵出佢同分母 8 嘅公因數！」"
+      },
+      "slashConfig": {
+        "fractions": [
+          { "num": 12, "den": 1 },
+          { "num": 3, "den": 8 }
+        ],
+        "pairs": [
+          { "pairId": "p1", "newNum": 3, "newDen": 2 }
+        ],
+        "bubbleMap": {
+          "f0_num": { "pairId": "p1", "reduced": 3 },
+          "f1_den": { "pairId": "p1", "reduced": 2 }
+        }
+      },
+      "question": "計算 12 × 3/8 ：先將 12 同 8 進行約簡斬擊，再選出最簡帶分數！",
+      "options": ["4 1/2", "36/8", "9/2", "3 3/8"],
+      "answer": "4 1/2",
+      "commonMistake": "36/8",
+      "mistakeFeedback": "36/8 未約簡亦未化帶分數呀！斬擊後變成 3 × 3/2 = 9/2，再化為帶分數就係 4 1/2！",
+      "hintSteps": [
+        "步驟 1：12 同分母 8 同時除以 4，變成 3 同 2。",
+        "步驟 2：計算 3 × 3/2 = 9/2。",
+        "步驟 3：將假分數 9/2 化為帶分數，得出 4 1/2。"
+      ]
+    },
+    {
+      "id": "fm_04",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "帶分數雙頭魔像",
+        "taunt": "「哈哈！好多人會直接 2 × 1 加 1/4 × 1/3，一定中我陷阱！」"
+      },
+      "question": "速攻挑戰！計算 2 1/4 × 1 1/3 嘅結果：",
+      "options": ["3", "2 1/12", "2 3/4", "9/4"],
+      "answer": "3",
+      "commonMistake": "2 1/12",
+      "mistakeFeedback": "中咗魔像陷阱啦！帶分數乘法唔可以分開乘，第一步一定要先化為「假分數」（ 9/4 × 4/3 ）！",
+      "hintSteps": [
+        "步驟 1：將帶分數化為假分數：2 1/4 = 9/4 ， 1 1/3 = 4/3 。",
+        "步驟 2：9/4 × 4/3 中，4 同 4 約簡為 1，9 同 3 約簡為 3 同 1。",
+        "步驟 3：最後得出 3/1 = 3。"
+      ]
+    },
+    {
+      "id": "fm_05",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "dragon",
+        "name": "應用題噴火龍",
+        "taunt": "「吼！題目問嘅係『還餘下』幾多升，睇漏眼就會被我燒焦！」"
+      },
+      "question": "一瓶果汁有 1 3/5 升，小明飲了這瓶果汁的 3/8，還餘下果汁多少升？",
+      "options": ["1 升", "3/5 升", "1 9/40 升", "2/5 升"],
+      "answer": "1 升",
+      "commonMistake": "3/5 升",
+      "mistakeFeedback": "小心噴火龍！3/5 升係小明「飲咗」嘅份量，題目問「還餘下」幾多升，記得要用 1 3/5 減去 3/5 ！",
+      "hintSteps": [
+        "步驟 1：先計飲咗幾多：1 3/5 × 3/8 = 8/5 × 3/8 = 3/5（升）。",
+        "步驟 2：用原本嘅果汁減去飲咗嘅份量：1 3/5 - 3/5 = 1（升）。"
+      ]
+    },
+    {
+      "id": "fm_06",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "dragon",
+        "name": "幾何魔王龍王",
+        "taunt": "「終極考驗！先搵出闊度，再計長方形面積，唔好計少一步！」"
+      },
+      "question": "一張長方形畫紙長 2 2/5 米，闊是長的 5/6，這張畫紙的面積是多少平方米？",
+      "options": ["4 4/5 平方米", "2 平方米", "4 2/5 平方米", "12/5 平方米"],
+      "answer": "4 4/5 平方米",
+      "commonMistake": "2 平方米",
+      "mistakeFeedback": "2 米只係畫紙嘅「闊度」呀！魔王要求計「面積」，記得再用「長 × 闊」（ 2 2/5 × 2 ）！",
+      "hintSteps": [
+        "步驟 1：先計闊度：2 2/5 × 5/6 = 12/5 × 5/6 = 2（米）。",
+        "步驟 2：再計面積（長 × 闊）：2 2/5 × 2 = 12/5 × 2 = 24/5 = 4 4/5（平方米）。"
+      ]
+    }
+  ]
+}
