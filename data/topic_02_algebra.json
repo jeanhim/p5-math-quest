@@ -1,0 +1,274 @@
+{
+  "topicId": "p5_algebra_intro",
+  "topicTitle": "代數初步魔法陣",
+  "unitName": "上學期 B 冊 · 單元五（5A1）",
+  "icon": "🔤",
+  "themeColor": "purple",
+  "description": "掌握乘除簡寫、文字轉代數式同代入求值，收服括號史萊姆與代數雙頭龍！",
+  "cheatSheetImage": "images/cheat_sheet_02_algebra.png",
+  "cheatSheetTitle": "代數初步 · 小五速成秘笈",
+  "cheatSheetCards": [
+    {
+      "badge": "口訣 1",
+      "color": "sky",
+      "title": "乘除變身大法（數字行先、除號變分數）",
+      "body": "字母同數字相乘時省略乘號，數字一定要寫在英文字母前面；1 乘任何字母時，1 同乘號一齊省略！除法就變成上下直式分數，被除數放上面、除數放下面！",
+      "example": "a × 3 = 3a ｜ 1 × m = m ｜ x ÷ 4 = x/4"
+    },
+    {
+      "badge": "口訣 2",
+      "color": "amber",
+      "title": "加減文字題，順序千祈咪掉轉！",
+      "body": "見到「比 y 少 5」係用 y - 5；「付 100 元買去 4n 元找回幾多」係 100 - 4n！唔好將減數同被減數調轉！",
+      "example": "弟弟比 y 歲小 5 歲 → y - 5 ｜ 餘下 = 原有 - 用去"
+    },
+    {
+      "badge": "口訣 3",
+      "color": "pink",
+      "title": "代入求值要「還原乘號」！",
+      "body": "見到 3x 唔係將 3 同 x 拼成兩位數，佢代表 3 × x！見到 w/3 代表 w ÷ 3，先還原運算符號再計數！",
+      "example": "當 x = 4，3x + 2 = 3 × 4 + 2 = 14"
+    }
+  ],
+  "locked": false,
+  "questions": [
+    {
+      "id": "alg_01",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "algebra_build",
+      "monster": {
+        "type": "bracket_slime",
+        "name": "簡寫括號史萊姆",
+        "taunt": "「乘號可以隱形，但數字同英文字母邊個排先呢？」"
+      },
+      "algebraConfig": {
+        "instruction": "點擊下方卡牌，按正確簡寫順序組裝 a × 3 嘅代數式：",
+        "tokens": ["3", "a", "×", "1"],
+        "targetTokens": ["3", "a"],
+        "joinWith": ""
+      },
+      "question": "化簡代數式 a × 3 ：先用下方卡牌組裝正確簡寫，再發射答案！",
+      "options": ["3a", "a3", "3 + a", "a/3"],
+      "answer": "3a",
+      "commonMistake": "a3",
+      "mistakeFeedback": "數字必須寫在英文字母前面，並省略乘號，所以要寫成 3a（唔係 a3 呀）！",
+      "hintSteps": [
+        "步驟 1：代數乘法中，乘號「×」可以省略。",
+        "步驟 2：數字必須排在英文字母前面，所以 a × 3 = 3a。"
+      ]
+    },
+    {
+      "id": "alg_02",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "bracket_slime",
+        "name": "隱形數字 1 史萊姆",
+        "taunt": "「1 × m 嘅時候，個 1 字仲需唔需要寫出嚟㗎？」"
+      },
+      "question": "化簡代數式 1 × m 的結果是：",
+      "options": ["m", "1m", "m + 1", "1/m"],
+      "answer": "m",
+      "commonMistake": "1m",
+      "mistakeFeedback": "記住「1 嘅省略法則」！1 乘以任何字母時，1 和乘號都要省略，直接寫 m 就得啦！",
+      "hintSteps": [
+        "步驟 1：任何數乘以 1 都等於原本嗰個數。",
+        "步驟 2：在代數式中，1 × m 需省略 1 與乘號，直接寫成 m。"
+      ]
+    },
+    {
+      "id": "alg_03",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "algebra_build",
+      "monster": {
+        "type": "bracket_slime",
+        "name": "分數變身史萊姆",
+        "taunt": "「除號要變身成上下直式分數！邊個喺分子上面？」"
+      },
+      "algebraConfig": {
+        "instruction": "點擊卡牌拼出「被除數 x 在分子、除數 4 在分母」嘅直式分數組合：",
+        "tokens": ["x", "÷", "4", "×"],
+        "targetTokens": ["x", "÷", "4"],
+        "joinWith": " ",
+        "previewFraction": { "num": "x", "den": "4" }
+      },
+      "question": "化簡代數式 x ÷ 4 ：先組合運算順序，再選出正確直式分數！",
+      "options": ["x/4", "4/x", "4x", "x - 4"],
+      "answer": "x/4",
+      "commonMistake": "4/x",
+      "mistakeFeedback": "上下倒轉啦！被除數 x 在分子上面，除數 4 在分母下面，所以係 x/4 ！",
+      "hintSteps": [
+        "步驟 1：代數除法唔用「÷」，改寫成直式分數線。",
+        "步驟 2：被除數 x 放分子（上面），除數 4 放分母（下面），得出 x/4 。"
+      ]
+    },
+    {
+      "id": "alg_04",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "algebra_build",
+      "monster": {
+        "type": "golem",
+        "name": "郵票守護石像",
+        "taunt": "「睇清楚『再送給他』係用加法定乘法！」"
+      },
+      "algebraConfig": {
+        "instruction": "點擊卡牌，將題目關鍵詞組裝成小明現有郵票嘅代數式：",
+        "tokens": ["k", "+", "8", "×", "-"],
+        "targetTokens": ["k", "+", "8"],
+        "joinWith": " "
+      },
+      "question": "小明原有 k 枚郵票，爸爸再送給他 8 枚，小明現有郵票多少枚？",
+      "options": ["k + 8", "8k", "k - 8", "k/8"],
+      "answer": "k + 8",
+      "commonMistake": "8k",
+      "mistakeFeedback": "「再送給他」代表數量增加，要用加法（k + 8），唔係乘法 8k 呀！",
+      "hintSteps": [
+        "步驟 1：原有 k 枚，爸爸再送 8 枚即係「多咗 8 枚」。",
+        "步驟 2：用加法表示，答案係 k + 8。"
+      ]
+    },
+    {
+      "id": "alg_05",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "algebra_build",
+      "monster": {
+        "type": "golem",
+        "name": "減法順序魔像",
+        "taunt": "「弟弟比妹妹小 5 歲！小心唔好將減數同被減數調轉！」"
+      },
+      "algebraConfig": {
+        "instruction": "點擊卡牌組裝弟弟今年歲數嘅正確順序：",
+        "tokens": ["y", "-", "5", "+"],
+        "targetTokens": ["y", "-", "5"],
+        "joinWith": " "
+      },
+      "question": "妹妹今年 y 歲，弟弟比妹妹小 5 歲，弟弟今年多少歲？",
+      "options": ["y - 5", "5 - y", "y + 5", "5y"],
+      "answer": "y - 5",
+      "commonMistake": "5 - y",
+      "mistakeFeedback": "弟弟比妹妹小，即係用妹妹年齡減 5，千祈唔好掉轉寫成 5 - y ！",
+      "hintSteps": [
+        "步驟 1：妹妹年紀較大（y 歲），弟弟細 5 歲。",
+        "步驟 2：由妹妹歲數減去 5，得出 y - 5。"
+      ]
+    },
+    {
+      "id": "alg_06",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "找續迷宮石巨人",
+        "taunt": "「帶咗 50 元用去 p 元，邊個數要排喺減號前面？」"
+      },
+      "question": "媽媽帶了 50 元到超級市場，買水果用去 p 元，還餘下多少元？",
+      "options": ["50 - p", "p - 50", "50 + p", "50/p"],
+      "answer": "50 - p",
+      "commonMistake": "p - 50",
+      "mistakeFeedback": "用原有嘅 50 元減去用咗嘅 p 元，所以 50 排前面，正確係 50 - p ！",
+      "hintSteps": [
+        "步驟 1：餘下金額 ＝ 原有金額 － 用去金額。",
+        "步驟 2：原有 50 元減去用去 p 元，得出 50 - p。"
+      ]
+    },
+    {
+      "id": "alg_07",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "algebra_dragon",
+        "name": "代入陷阱火龍",
+        "taunt": "「當 x = 4 時，3x 會唔會變成 34 呢？哈哈！」"
+      },
+      "question": "當 x = 4 時，代數式 3x + 2 的值是多少？",
+      "options": ["14", "36", "9", "12"],
+      "answer": "14",
+      "commonMistake": "36",
+      "mistakeFeedback": "3x 代表 3 × x，唔係把數字拼埋變成 34！先計 3 × 4 = 12，再加 2 等於 14！",
+      "hintSteps": [
+        "步驟 1：還原隱藏嘅乘號：3x + 2 ＝ 3 × x + 2。",
+        "步驟 2：代入 x = 4：3 × 4 + 2 = 12 + 2 = 14。"
+      ]
+    },
+    {
+      "id": "alg_08",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "algebra_dragon",
+        "name": "分數代數飛龍",
+        "taunt": "「分數線其實就係除號！記得計完除法先好減 2！」"
+      },
+      "question": "當 w = 18 時，代數式 w/3 - 2 的值是多少？",
+      "options": ["4", "13", "6", "16"],
+      "answer": "4",
+      "commonMistake": "13",
+      "mistakeFeedback": "w/3 即係 w ÷ 3，先計 18 ÷ 3 = 6，再減 2，答案係 4 呀！",
+      "hintSteps": [
+        "步驟 1：w/3 代表 w ÷ 3。",
+        "步驟 2：代入 w = 18：18 ÷ 3 - 2 = 6 - 2 = 4。"
+      ]
+    },
+    {
+      "id": "alg_09",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "algebra_build",
+      "monster": {
+        "type": "algebra_dragon",
+        "name": "原子筆找續雙頭龍",
+        "taunt": "「兩步文字題！先計 4 枝筆幾錢，再用 100 元減返！」"
+      },
+      "algebraConfig": {
+        "instruction": "點擊卡牌，先拼出付 100 元買 4 枝筆後「應找回」嘅兩步代數式：",
+        "tokens": ["100", "-", "4n", "+", "n"],
+        "targetTokens": ["100", "-", "4n"],
+        "joinWith": " "
+      },
+      "question": "每枝原子筆售 n 元，買 4 枝原子筆並付出一張 100 元紙幣，應找回多少元？",
+      "options": ["100 - 4n", "4n - 100", "100 - n", "100 + 4n"],
+      "answer": "100 - 4n",
+      "commonMistake": "4n - 100",
+      "mistakeFeedback": "先計 4 枝筆共需 4n 元，再用 100 元減去總數，所以係 100 - 4n ！",
+      "hintSteps": [
+        "步驟 1：每枝 n 元，4 枝原子筆共需 4 × n = 4n（元）。",
+        "步驟 2：付出 100 元，應找回 100 - 4n（元）。"
+      ]
+    },
+    {
+      "id": "alg_10",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "algebra_build",
+      "monster": {
+        "type": "algebra_dragon",
+        "name": "代數雙頭龍王",
+        "taunt": "「終極魔王題！整個餘數一齊除以 5，分子要包晒邊兩個部分？」"
+      },
+      "algebraConfig": {
+        "instruction": "點擊卡牌，組裝「先減 20 克，再整個餘數除以 5」嘅算式：",
+        "tokens": ["(m - 20)", "÷", "5", "m", "-"],
+        "targetTokens": ["(m - 20)", "÷", "5"],
+        "joinWith": " ",
+        "previewFraction": { "num": "m - 20", "den": "5" }
+      },
+      "question": "把一包重 m 克的糖果吃去 20 克後，餘下的平均分給 5 位小朋友，每位分得糖果多少克？",
+      "options": ["(m - 20)/5", "m - 20/5", "(m + 20)/5", "5/(m - 20)"],
+      "answer": "(m - 20)/5",
+      "commonMistake": "m - 20/5",
+      "mistakeFeedback": "要先減去吃掉的 20 克，整個餘數一齊除以 5，所以 m - 20 要一齊放喺分子上面，得出 (m - 20)/5 ！",
+      "hintSteps": [
+        "步驟 1：吃去 20 克後，餘下糖果重 (m - 20) 克。",
+        "步驟 2：將整個餘數平分給 5 位小朋友，所以 m - 20 全部寫在分子上面，分母為 5，得出 (m - 20)/5 。"
+      ]
+    }
+  ]
+}

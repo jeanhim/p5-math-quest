@@ -70,7 +70,9 @@
       unitTitle: "單元五（5A1）：代數初步",
       subtitle: "第14–15課｜代數符號與代數式",
       icon: "🔤",
-      status: "locked"
+      status: "unlocked",
+      file: "topic_02_algebra.json",
+      topicId: "p5_algebra_intro"
     },
     {
       id: "5D1",
@@ -203,7 +205,10 @@
       // 通分母魔法鍋狀態
       chosenLcm: null,
       // 圖形割補／分割互動狀態
-      shapeSolved: false
+      shapeSolved: false,
+      // 代數符號組裝狀態
+      algebraBuiltIndices: [],
+      algebraSolved: false
     };
   }
 
@@ -377,9 +382,18 @@
   function formatMathHTML(text) {
     if (text === null || text === undefined) return "";
     const safe = escapeHtml(text);
-    return safe.replace(/(^|[^\d\/])(?:(\d+)\s+)?(\d+)\/(\d+)(?!\d)/g, (match, prefix, whole, num, den) => {
-      return `${prefix}${buildFracHtml(num, den, whole)}`;
-    });
+    return safe.replace(
+      /(^|[^\w\/])(?:(\d+)\s+(\d+)\/(\d+)|\(([^()]+)\)\/([a-zA-Z0-9]+)|([a-zA-Z0-9]+)\/([a-zA-Z0-9]+))(?!\w)/g,
+      (match, prefix, whole, mNum, mDen, pNum, pDen, sNum, sDen) => {
+        if (whole !== undefined) {
+          return `${prefix}${buildFracHtml(mNum, mDen, whole)}`;
+        }
+        if (pNum !== undefined) {
+          return `${prefix}${buildFracHtml(pNum, pDen)}`;
+        }
+        return `${prefix}${buildFracHtml(sNum, sDen)}`;
+      }
+    );
   }
 
   // =========================================================================
@@ -388,6 +402,9 @@
   function getMonsterVisualHTML(type, defeated) {
     if (defeated) {
       return `<div class="text-3xl animate-pop">💫</div>`;
+    }
+    if (type === "bracket_slime" || type === "algebra_dragon") {
+      return getMonsterSVG(type);
     }
     const imgMap = {
       slime: "images/monster_slime.png",
@@ -404,6 +421,27 @@
   }
 
   function getMonsterSVG(type) {
+    if (type === "bracket_slime") {
+      return `<svg viewBox="0 0 64 64" class="w-13 h-13">
+        <path d="M12 46 Q12 18 32 18 Q52 18 52 46 Q52 54 32 54 Q12 54 12 46 Z" fill="#A855F7" stroke="#581C87" stroke-width="3"/>
+        <text x="15" y="39" font-size="18" font-weight="900" fill="#FEF08A">(</text>
+        <text x="43" y="39" font-size="18" font-weight="900" fill="#FEF08A">)</text>
+        <circle cx="26" cy="34" r="3.8" fill="#FFF"/><circle cx="38" cy="34" r="3.8" fill="#FFF"/>
+        <circle cx="26" cy="34" r="1.8" fill="#1E293B"/><circle cx="38" cy="34" r="1.8" fill="#1E293B"/>
+        <path d="M27 43 Q32 47 37 43" stroke="#FEF08A" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (type === "algebra_dragon") {
+      return `<svg viewBox="0 0 64 64" class="w-13 h-13">
+        <polygon points="8,24 20,16 22,30" fill="#F59E0B"/>
+        <polygon points="56,24 44,16 42,30" fill="#F59E0B"/>
+        <circle cx="24" cy="34" r="14" fill="#EC4899" stroke="#831843" stroke-width="2.5"/>
+        <circle cx="40" cy="34" r="14" fill="#8B5CF6" stroke="#4C1D95" stroke-width="2.5"/>
+        <text x="20" y="38" font-size="11" font-weight="900" fill="#FEF08A">x</text>
+        <text x="37" y="38" font-size="11" font-weight="900" fill="#FEF08A">y</text>
+        <circle cx="23" cy="27" r="2.2" fill="#FFF"/><circle cx="41" cy="27" r="2.2" fill="#FFF"/>
+      </svg>`;
+    }
     if (type === "slime") {
       return `<svg viewBox="0 0 64 64" class="w-12 h-12">
         <path d="M12 46 Q12 18 32 18 Q52 18 52 46 Q52 54 32 54 Q12 54 12 46 Z" fill="#34D399" stroke="#065F46" stroke-width="3"/>
@@ -798,6 +836,8 @@
     currentSession.paintedCol = false;
     currentSession.chosenLcm = null;
     currentSession.shapeSolved = false;
+    currentSession.algebraBuiltIndices = [];
+    currentSession.algebraSolved = false;
 
     // 頂部標籤與難度等級
     document.getElementById("quizLevelBadge").textContent =
@@ -824,6 +864,7 @@
       grid_paint: "🎨 模式：分數塗色魔法陣",
       common_den: "🧪 模式：通分母魔法鍋",
       shape_split: "✂️ 模式：圖形割補／分割機關",
+      algebra_build: "🧪 模式：代數符號組裝魔法陣",
       cannon_choice: "🚀 模式：能量炮極速對決"
     };
     document.getElementById("mechanicBadge").textContent = modeNames[mechanic] || modeNames.cannon_choice;
@@ -835,6 +876,7 @@
     document.getElementById("paintArena").classList.add("hidden");
     document.getElementById("commonDenArena").classList.add("hidden");
     document.getElementById("shapeSplitArena").classList.add("hidden");
+    document.getElementById("algebraBuildArena").classList.add("hidden");
     const lockHint = document.getElementById("cannonLockHint");
     lockHint.classList.add("hidden");
 
@@ -856,6 +898,11 @@
       setupShapeSplitArena(q.shapeConfig);
       lockCannons = true;
       lockHint.textContent = "🔒 完成上方「圖形割補／分割」即可解鎖炮台！";
+      lockHint.classList.remove("hidden");
+    } else if (mechanic === "algebra_build" && q.algebraConfig) {
+      setupAlgebraBuildArena(q.algebraConfig);
+      lockCannons = true;
+      lockHint.textContent = "🔒 先組裝正確代數式即可解鎖炮台！";
       lockHint.classList.remove("hidden");
     }
 
@@ -1348,6 +1395,113 @@
     piece.addEventListener("pointercancel", endDrag);
   }
 
+  // ---------- 玩法 E：代數符號組裝模式 (algebra_build) ----------
+  function setupAlgebraBuildArena(cfg) {
+    document.getElementById("algebraBuildArena").classList.remove("hidden");
+    document.getElementById("algebraBuildInstruction").textContent =
+      cfg.instruction || "🧪 點擊下方卡牌，組裝正確代數式！";
+    renderAlgebraBuildView(cfg);
+  }
+
+  function renderAlgebraBuildView(cfg) {
+    const slotsEl = document.getElementById("algebraBuildSlots");
+    const tokensEl = document.getElementById("algebraBuildTokens");
+    const verifyBtn = document.getElementById("algebraVerifyBtn");
+    const solved = currentSession.algebraSolved;
+
+    if (solved && cfg.previewFraction) {
+      slotsEl.innerHTML = `
+        <div class="flex items-center gap-2 text-emerald-700 animate-pop">
+          <span>✅</span>
+          ${buildFracHtml(escapeHtml(cfg.previewFraction.num), escapeHtml(cfg.previewFraction.den))}
+        </div>
+      `;
+    } else if (currentSession.algebraBuiltIndices.length === 0) {
+      slotsEl.innerHTML = `<span class="text-sm font-bold text-slate-400">👆 請依序點擊下方符號卡牌放到這裡</span>`;
+    } else {
+      slotsEl.innerHTML = currentSession.algebraBuiltIndices
+        .map((tokenIdx, slotPos) => {
+          const val = cfg.tokens[tokenIdx];
+          return `
+            <button type="button" onclick="removeAlgebraSlot(${slotPos})" ${solved ? "disabled" : ""}
+              class="px-4 py-2 rounded-xl border-2 font-black text-lg sm:text-xl transition ${
+                solved
+                  ? "bg-emerald-100 border-emerald-400 text-emerald-900"
+                  : "bg-purple-100 hover:bg-rose-100 border-purple-400 text-purple-950"
+              }">
+              ${escapeHtml(val)}
+            </button>
+          `;
+        })
+        .join("");
+    }
+
+    tokensEl.innerHTML = cfg.tokens
+      .map((val, idx) => {
+        const used = currentSession.algebraBuiltIndices.includes(idx);
+        return `
+          <button type="button" onclick="pickAlgebraToken(${idx})" ${used || solved ? "disabled" : ""}
+            class="px-4 py-2.5 rounded-2xl border-2 font-black text-lg btn-3d transition ${
+              used || solved
+                ? "bg-slate-100 border-slate-200 text-slate-400 opacity-45 cursor-not-allowed"
+                : "bg-white hover:bg-purple-50 border-purple-300 text-purple-900"
+            }">
+            ${escapeHtml(val)}
+          </button>
+        `;
+      })
+      .join("");
+
+    verifyBtn.disabled = solved;
+    verifyBtn.classList.toggle("opacity-50", solved);
+    verifyBtn.textContent = solved ? "✅ 已解鎖能量炮！" : "✅ 確認組合並解鎖炮台";
+  }
+
+  function pickAlgebraToken(tokenIdx) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.algebraConfig || currentSession.algebraSolved || currentSession.answeredCurrent) return;
+    if (currentSession.algebraBuiltIndices.includes(tokenIdx)) return;
+    playTone("pop");
+    currentSession.algebraBuiltIndices.push(tokenIdx);
+    renderAlgebraBuildView(q.algebraConfig);
+  }
+
+  function removeAlgebraSlot(slotPos) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.algebraConfig || currentSession.algebraSolved || currentSession.answeredCurrent) return;
+    currentSession.algebraBuiltIndices.splice(slotPos, 1);
+    renderAlgebraBuildView(q.algebraConfig);
+  }
+
+  function resetAlgebraBuild() {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.algebraConfig || currentSession.algebraSolved || currentSession.answeredCurrent) return;
+    currentSession.algebraBuiltIndices = [];
+    renderAlgebraBuildView(q.algebraConfig);
+  }
+
+  function verifyAlgebraBuild() {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.algebraConfig || currentSession.algebraSolved || currentSession.answeredCurrent) return;
+    const cfg = q.algebraConfig;
+    const built = currentSession.algebraBuiltIndices.map((i) => cfg.tokens[i]);
+    const isMatch =
+      built.length === cfg.targetTokens.length &&
+      built.every((v, idx) => v === cfg.targetTokens[idx]);
+
+    if (isMatch) {
+      playTone("slash");
+      currentSession.algebraSolved = true;
+      renderAlgebraBuildView(cfg);
+      document.getElementById("cannonLockHint").classList.add("hidden");
+      unlockCannons();
+      showToast("🧪 代數式組裝成功！炮台已解鎖，快發射答案！");
+    } else {
+      playTone("wrong");
+      showToast("🤔 順序好似仲未啱喎，再睇清楚題目同符號順序！");
+    }
+  }
+
   // ---------- 能量炮選項渲染與解鎖 ----------
   function renderCannonOptions(q, locked) {
     const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
@@ -1715,6 +1869,10 @@
   window.toggleGridPaint = toggleGridPaint;
   window.pickCommonDenominator = pickCommonDenominator;
   window.completeShapeSplit = completeShapeSplit;
+  window.pickAlgebraToken = pickAlgebraToken;
+  window.removeAlgebraSlot = removeAlgebraSlot;
+  window.resetAlgebraBuild = resetAlgebraBuild;
+  window.verifyAlgebraBuild = verifyAlgebraBuild;
   window.revealNextHint = revealNextHint;
   window.useFiftyFifty = useFiftyFifty;
   window.useShieldItem = useShieldItem;
