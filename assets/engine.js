@@ -16,6 +16,151 @@
     { minCoins: 900, icon: "🐉", title: "Lv.4 數學王國大魔導師" }
   ];
 
+  // 小五全年數學課程路線圖（12 個核心單元 + 2 個增潤彩蛋關卡）
+  // 日後只需將對應單元 status 由 "locked" 改為 "unlocked"，並填上 file 與 topicId 即可開放！
+  const CURRICULUM_ROADMAP = [
+    // 【上學期 A 冊】
+    {
+      id: "5N1",
+      semester: "sem1_a",
+      semesterLabel: "上學期 A 冊",
+      unitTitle: "單元一（5N1）：多位數",
+      subtitle: "第1–2課｜大數讀寫與四捨五入",
+      icon: "🔢",
+      status: "locked"
+    },
+    {
+      id: "5N2",
+      semester: "sem1_a",
+      semesterLabel: "上學期 A 冊",
+      unitTitle: "單元二（5N2）：分數加減",
+      subtitle: "第3–6課｜異分母加減混合",
+      icon: "🧪",
+      status: "locked",
+      file: "topic_02_fraction_add_sub.json",
+      topicId: "p5_fraction_add_sub"
+    },
+    {
+      id: "5M1",
+      semester: "sem1_a",
+      semesterLabel: "上學期 A 冊",
+      unitTitle: "單元三（5M1）：面積",
+      subtitle: "第7–10課｜平行四邊形、三角形、梯形與多邊形",
+      icon: "📐",
+      status: "locked",
+      file: "topic_03_polygon_area.json",
+      topicId: "p5_polygon_area"
+    },
+    // 【上學期 B 冊】
+    {
+      id: "5N3",
+      semester: "sem1_b",
+      semesterLabel: "上學期 B 冊",
+      unitTitle: "單元四（5N3）：分數乘法",
+      subtitle: "第11–13課｜約簡斬擊與塗色魔法陣",
+      icon: "🍕",
+      status: "unlocked",
+      file: "topic_01_fraction_mul.json",
+      topicId: "p5_fraction_mul"
+    },
+    {
+      id: "5A1",
+      semester: "sem1_b",
+      semesterLabel: "上學期 B 冊",
+      unitTitle: "單元五（5A1）：代數初步",
+      subtitle: "第14–15課｜代數符號與代數式",
+      icon: "🔤",
+      status: "locked"
+    },
+    {
+      id: "5D1",
+      semester: "sem1_b",
+      semesterLabel: "上學期 B 冊",
+      unitTitle: "單元六（5D1）：複合棒形圖",
+      subtitle: "第16–17課｜圖表闡釋與製作",
+      icon: "📊",
+      status: "locked"
+    },
+    {
+      id: "5E1",
+      semester: "sem1_b",
+      semesterLabel: "上學期 B 冊",
+      unitTitle: "增潤彩蛋（5E1）：中國數字和羅馬數字",
+      subtitle: "第18課｜隱藏挑戰關",
+      icon: "🏛️",
+      status: "locked",
+      isBonus: true
+    },
+    // 【下學期 A 冊】
+    {
+      id: "5S1",
+      semester: "sem2_a",
+      semesterLabel: "下學期 A 冊",
+      unitTitle: "單元一（5S1）：圓",
+      subtitle: "第1–2課｜圓心、半徑、直徑與畫圓",
+      icon: "⭕",
+      status: "locked"
+    },
+    {
+      id: "5N5",
+      semester: "sem2_a",
+      semesterLabel: "下學期 A 冊",
+      unitTitle: "單元二（5N5）：分數除法",
+      subtitle: "第3–6課｜分數除法與四則混合",
+      icon: "➗",
+      status: "locked"
+    },
+    {
+      id: "5S2",
+      semester: "sem2_a",
+      semesterLabel: "下學期 A 冊",
+      unitTitle: "單元三（5S2）：立體圖形",
+      subtitle: "第7–10課｜截面、頂點與稜、摺紙圖樣與球",
+      icon: "🧊",
+      status: "locked"
+    },
+    {
+      id: "5E2",
+      semester: "sem2_a",
+      semesterLabel: "下學期 A 冊",
+      unitTitle: "增潤彩蛋（5E2）：立體圖形探究",
+      subtitle: "第11課｜歐拉公式大發現",
+      icon: "💎",
+      status: "locked",
+      isBonus: true
+    },
+    // 【下學期 B 冊】
+    {
+      id: "5N4",
+      semester: "sem2_b",
+      semesterLabel: "下學期 B 冊",
+      unitTitle: "單元四（5N4）：小數乘法",
+      subtitle: "第12–14課｜小數點跳躍與近似值",
+      icon: "💠",
+      status: "locked"
+    },
+    {
+      id: "5M2",
+      semester: "sem2_b",
+      semesterLabel: "下學期 B 冊",
+      unitTitle: "單元五（5M2）：體積",
+      subtitle: "第15–18課｜長方體、正方體與不規則立體",
+      icon: "📦",
+      status: "locked"
+    },
+    {
+      id: "5A2",
+      semester: "sem2_b",
+      semesterLabel: "下學期 B 冊",
+      unitTitle: "單元六（5A2）：簡易方程",
+      subtitle: "第19–21課｜天平平衡與兩步方程",
+      icon: "⚖️",
+      status: "locked"
+    }
+  ];
+
+  let activeSemesterTab = "all";
+
   // 系統全域狀態
   let topicsData = [];
   let userSave = {
@@ -283,6 +428,11 @@
   // =========================================================================
   // 6. 主選單大廳渲染 (HUB VIEW)
   // =========================================================================
+  function setSemesterTab(tab) {
+    activeSemesterTab = tab || "all";
+    renderHub();
+  }
+
   function renderHub() {
     const rank = getCurrentHeroRank();
     document.getElementById("heroAvatarDisplay").textContent = rank.icon;
@@ -306,68 +456,118 @@
       `;
     }).join("");
 
+    // 更新全學年 12 核心單元進度條
+    const coreUnits = CURRICULUM_ROADMAP.filter((u) => !u.isBonus);
+    const unlockedCoreCount = coreUnits.filter((u) => u.status === "unlocked").length;
+    const progressPct = Math.round((unlockedCoreCount / coreUnits.length) * 100);
+    const progText = document.getElementById("roadmapProgressText");
+    const progBar = document.getElementById("roadmapProgressBar");
+    if (progText) {
+      progText.textContent = `全學年冒險進度（已開放 ${unlockedCoreCount} / ${coreUnits.length} 單元）`;
+    }
+    if (progBar) {
+      progBar.style.width = `${progressPct}%`;
+    }
+
+    // 更新 5 個學期分頁按鈕狀態
+    document.querySelectorAll("#semesterTabs button[data-tab]").forEach((btn) => {
+      const isActive = btn.dataset.tab === activeSemesterTab;
+      btn.classList.toggle("active", isActive);
+    });
+
     const grid = document.getElementById("topicCardsGrid");
     grid.innerHTML = "";
 
     let totalStars = 0;
     let maxPossibleStars = 0;
 
-    topicsData.forEach((topic) => {
-      const earned = userSave.stars[topic.topicId] || 0;
-      if (!topic.locked) {
-        totalStars += earned;
+    CURRICULUM_ROADMAP.forEach((unit) => {
+      if (unit.status === "unlocked" && unit.topicId) {
+        totalStars += userSave.stars[unit.topicId] || 0;
         maxPossibleStars += 3;
       }
+    });
+
+    const visibleUnits =
+      activeSemesterTab === "all"
+        ? CURRICULUM_ROADMAP
+        : CURRICULUM_ROADMAP.filter((u) => u.semester === activeSemesterTab);
+
+    visibleUnits.forEach((unit) => {
+      const isUnlocked = unit.status === "unlocked";
+      const matchedTopic = unit.topicId
+        ? topicsData.find((t) => t.topicId === unit.topicId)
+        : null;
+      const earned = isUnlocked && unit.topicId ? userSave.stars[unit.topicId] || 0 : 0;
 
       const starsHtml = [1, 2, 3]
-        .map((i) => `<span class="${i <= earned ? "text-amber-400" : "text-slate-200"} text-2xl">★</span>`)
+        .map((i) => `<span class="${i <= earned ? "text-amber-400" : "text-slate-200"} text-xl">★</span>`)
         .join("");
 
       const card = document.createElement("div");
-      card.className = `game-card rounded-3xl p-6 border-2 flex flex-col justify-between shadow-sm ${
-        topic.locked
-          ? "locked bg-slate-100/80 border-slate-200 opacity-75"
-          : "bg-white border-indigo-100 hover:border-indigo-400 hover:shadow-md"
+      card.className = `game-card rounded-3xl p-5 sm:p-6 border-2 flex flex-col justify-between transition ${
+        isUnlocked ? "unit-card-unlocked" : "locked unit-card-locked"
       }`;
+
+      card.onclick = () => {
+        if (isUnlocked && unit.topicId && matchedTopic) {
+          prepareTopic(unit.topicId);
+        } else {
+          showToast("老師正在為你打造呢個關卡嘅秘笈同怪獸，敬請期待！");
+        }
+      };
+
+      const bonusBadgeHtml = unit.isBonus
+        ? `<span class="bonus-badge text-[11px] font-black px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">✨ 增潤彩蛋</span>`
+        : "";
+
+      const topRightBadge = isUnlocked
+        ? `<span class="text-[11px] font-black px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700">
+             ${escapeHtml(unit.semesterLabel)}
+           </span>`
+        : `<span class="text-[11px] font-black px-2.5 py-1 rounded-full bg-slate-200 text-slate-600">
+             🔒 籌備中
+           </span>`;
 
       card.innerHTML = `
         <div>
-          <div class="flex items-center justify-between mb-3">
-            <span class="w-12 h-12 rounded-2xl ${topic.locked ? "bg-slate-200" : "bg-indigo-50"} flex items-center justify-center text-2xl">
-              ${topic.icon || "📘"}
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <span class="w-12 h-12 rounded-2xl ${isUnlocked ? "bg-indigo-100" : "bg-slate-200"} flex items-center justify-center text-2xl shrink-0">
+              ${unit.icon || "📘"}
             </span>
-            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full ${
-              topic.locked ? "bg-slate-200 text-slate-600" : "bg-indigo-100 text-indigo-700"
-            }">
-              ${escapeHtml(topic.unitName || "五年級數學")}
-            </span>
+            <div class="flex flex-col items-end gap-1">
+              ${topRightBadge}
+              ${bonusBadgeHtml}
+            </div>
           </div>
-          <h4 class="text-xl font-black text-slate-900">${escapeHtml(topic.topicTitle)}</h4>
+          <div class="text-[11px] font-extrabold text-slate-400 mb-0.5">${escapeHtml(unit.semesterLabel)}</div>
+          <h4 class="text-lg font-black text-slate-900 leading-snug">${escapeHtml(unit.unitTitle)}</h4>
           <p class="text-xs sm:text-sm text-slate-500 mt-1 font-medium leading-relaxed">
-            ${topic.locked ? "預留卡帶擴充位，隨時可透過 JSON 載入新副本" : escapeHtml(topic.description || `共 ${topic.questions.length} 隻數學怪獸（Level 1 至 Level 3）`)}
+            ${escapeHtml(unit.subtitle)}
           </p>
         </div>
 
-        <div class="mt-5 pt-4 border-t border-slate-100">
+        <div class="mt-5 pt-4 border-t border-slate-200/70">
           ${
-            topic.locked
-              ? `<button disabled class="w-full py-3 rounded-2xl bg-slate-200 text-slate-500 font-extrabold text-sm cursor-not-allowed">
-                  🔒 即將開放副本
-                 </button>`
-              : `<div class="flex items-center justify-between mb-3">
-                  <span class="text-xs font-bold text-slate-500">最高戰績：</span>
-                  <div class="tracking-wider">${starsHtml}</div>
+            isUnlocked
+              ? `<div class="flex items-center justify-between mb-3">
+                   <span class="text-xs font-extrabold text-indigo-700">★ ${earned}/3 星</span>
+                   <div class="tracking-wider">${starsHtml}</div>
                  </div>
                  <div class="flex items-center gap-2">
-                   <button onclick="openCheatSheetForTopic('${topic.topicId}', true)"
+                   <button type="button" onclick="event.stopPropagation(); openCheatSheetForTopic('${unit.topicId}', true)"
                      title="溫習秘笈卡"
-                     class="px-3 py-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 font-black text-sm transition">
+                     class="px-3 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 font-black text-sm transition">
                      📖
                    </button>
-                   <button onclick="prepareTopic('${topic.topicId}')"
-                     class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-base btn-3d">
+                   <button type="button" onclick="event.stopPropagation(); prepareTopic('${unit.topicId}')"
+                     class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-sm sm:text-base btn-3d">
                      ⚔️ 進入副本
                    </button>
+                 </div>`
+              : `<div class="flex items-center justify-between text-xs font-bold text-slate-500">
+                   <span>${unit.isBonus ? "隱藏彩蛋關卡" : "即將解鎖"}</span>
+                   <span class="text-slate-400">點擊查看進度 💬</span>
                  </div>`
           }
         </div>
@@ -1502,6 +1702,7 @@
   }
 
   // 匯出全域 API 供 HTML onclick 呼叫
+  window.setSemesterTab = setSemesterTab;
   window.goHome = goHome;
   window.toggleSound = toggleSound;
   window.prepareTopic = prepareTopic;
