@@ -27,7 +27,9 @@
       unitTitle: "單元一（5N1）：多位數",
       subtitle: "第1–2課｜大數讀寫與四捨五入",
       icon: "🔢",
-      status: "locked"
+      status: "unlocked",
+      file: "topic_04_multidigit.json",
+      topicId: "p5_multi_digit"
     },
     {
       id: "5N2",
@@ -214,7 +216,10 @@
       // 複合棒形圖與建造師狀態
       selectedChartBarKey: null,
       barBuilderGrids: 0,
-      barBuilderSolved: false
+      barBuilderSolved: false,
+      // 多位數分級雷達與觀察位高亮狀態
+      radarSplitOn: false,
+      radarHighlightOn: false
     };
   }
 
@@ -847,6 +852,8 @@
     currentSession.selectedChartBarKey = null;
     currentSession.barBuilderGrids = 0;
     currentSession.barBuilderSolved = false;
+    currentSession.radarSplitOn = false;
+    currentSession.radarHighlightOn = false;
 
     // 頂部標籤與難度等級
     document.getElementById("quizLevelBadge").textContent =
@@ -889,11 +896,16 @@
     document.getElementById("algebraBuildArena").classList.add("hidden");
     document.getElementById("barChartVisualArena").classList.add("hidden");
     document.getElementById("barBuilderArena").classList.add("hidden");
+    document.getElementById("digitRadarArena").classList.add("hidden");
     const lockHint = document.getElementById("cannonLockHint");
     lockHint.classList.add("hidden");
 
     if (q.visual && q.visual.type === "compound_bar_chart") {
       setupCompoundBarChart(q.visual);
+    }
+
+    if (q.radarConfig) {
+      setupDigitRadarArena(q.radarConfig);
     }
 
     let lockCannons = false;
@@ -1752,6 +1764,118 @@
     }
   }
 
+  // ---------- 輔助互動 G：多位數分級雷達與四捨五入觀察位高亮 (radarConfig) ----------
+  const PLACE_NAMES = ["個", "十", "百", "千", "萬", "十萬", "百萬", "千萬", "億", "十億"];
+
+  function setupDigitRadarArena(cfg) {
+    document.getElementById("digitRadarArena").classList.remove("hidden");
+    const hlBtn = document.getElementById("radarHighlightBtn");
+    const hasHighlight =
+      cfg.roundTargetPos !== undefined || cfg.observePos !== undefined || cfg.focusPos !== undefined;
+    hlBtn.classList.toggle("hidden", !hasHighlight);
+    if (hasHighlight) {
+      document.getElementById("radarHighlightBtnText").textContent =
+        cfg.roundTargetPos !== undefined ? "四捨五入觀察位高亮" : "關鍵數位高亮";
+    }
+    renderDigitRadarBoard(cfg);
+  }
+
+  function toggleDigitRadarSplit() {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.radarConfig) return;
+    playTone("pop");
+    currentSession.radarSplitOn = !currentSession.radarSplitOn;
+    renderDigitRadarBoard(q.radarConfig);
+  }
+
+  function toggleDigitRadarHighlight() {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.radarConfig) return;
+    playTone("pop");
+    currentSession.radarHighlightOn = !currentSession.radarHighlightOn;
+    renderDigitRadarBoard(q.radarConfig);
+  }
+
+  function renderDigitRadarBoard(cfg) {
+    const board = document.getElementById("digitRadarBoard");
+    const legend = document.getElementById("radarTierLegend");
+    const noteEl = document.getElementById("digitRadarNote");
+    const splitOn = currentSession.radarSplitOn;
+    const hlOn = currentSession.radarHighlightOn;
+
+    legend.classList.toggle("hidden", !splitOn);
+    document.getElementById("radarSplitBtnText").textContent = splitOn
+      ? "隱藏 億｜萬｜個 分級線"
+      : "數位分級雷達（顯示 億｜萬｜個）";
+
+    const rowsHtml = (cfg.items || [])
+      .map((item) => {
+        const chars = String(item.digits || "").split("");
+        const len = chars.length;
+        const tiles = chars
+          .map((ch, idx) => {
+            const posFromRight = len - 1 - idx;
+            const placeLabel = PLACE_NAMES[posFromRight] || "";
+            const isTarget = hlOn && cfg.roundTargetPos === posFromRight;
+            const isObserve =
+              hlOn && (cfg.observePos === posFromRight || cfg.focusPos === posFromRight);
+
+            let tileCls = "bg-slate-50 border-slate-200 text-slate-900";
+            let badgeTag = "";
+            if (isTarget) {
+              tileCls = "digit-round-target";
+              badgeTag = `<span class="text-[9px] font-black text-blue-700">目標位</span>`;
+            } else if (isObserve) {
+              tileCls = "digit-round-observe";
+              badgeTag = `<span class="text-[9px] font-black text-rose-700">👀觀察</span>`;
+            }
+
+            const dividerAfter =
+              splitOn && (posFromRight === 8 || posFromRight === 4)
+                ? `<div class="radar-group-divider" title="分級線"></div>`
+                : "";
+
+            return `
+              <div class="flex flex-col items-center">
+                ${badgeTag}
+                <div class="w-9 h-11 sm:w-10 sm:h-12 rounded-xl border-2 ${tileCls} flex flex-col items-center justify-center transition">
+                  <span class="text-base sm:text-lg font-black leading-none">${escapeHtml(ch)}</span>
+                  ${
+                    splitOn
+                      ? `<span class="text-[9px] font-extrabold text-slate-500 mt-0.5">${placeLabel}</span>`
+                      : ""
+                  }
+                </div>
+              </div>
+              ${dividerAfter}
+            `;
+          })
+          .join("");
+
+        return `
+          <div class="flex flex-wrap items-center justify-center gap-1.5">
+            ${
+              item.label
+                ? `<span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-xs font-black mr-1">${escapeHtml(item.label)}</span>`
+                : ""
+            }
+            <div class="flex items-center gap-1">${tiles}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    board.innerHTML = rowsHtml;
+
+    if (hlOn && (cfg.roundNote || cfg.focusNote)) {
+      noteEl.textContent = `🎯 ${cfg.roundNote || cfg.focusNote}`;
+    } else if (splitOn) {
+      noteEl.textContent = "📏 已畫出紅色分級虛線：每 4 個位一級（億級 ｜ 萬級 ｜ 個級），讀寫同比較大小超清晰！";
+    } else {
+      noteEl.textContent = "💡 點擊上方「🔢 數位分級雷達」，即可為大數加上「億｜萬｜個」紅色虛線分級！";
+    }
+  }
+
   // ---------- 能量炮選項渲染與解鎖 ----------
   function renderCannonOptions(q, locked) {
     const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
@@ -2126,6 +2250,8 @@
   window.selectChartBar = selectChartBar;
   window.adjustBarBuilder = adjustBarBuilder;
   window.verifyBarBuilder = verifyBarBuilder;
+  window.toggleDigitRadarSplit = toggleDigitRadarSplit;
+  window.toggleDigitRadarHighlight = toggleDigitRadarHighlight;
   window.revealNextHint = revealNextHint;
   window.useFiftyFifty = useFiftyFifty;
   window.useShieldItem = useShieldItem;

@@ -253,3 +253,30 @@ button {
   box-shadow: 0 2px 6px rgba(245, 158, 11, 0.28);
 }
 
+/* -------------------------------------------------------------------------
+   多位數星際雷達：億｜萬｜個 紅色虛線分級線與四捨五入觀察位高亮
+   ------------------------------------------------------------------------- */
+.radar-group-divider {
+  width: 0;
+  height: 48px;
+  border-left: 3px dashed #EF4444;
+  margin: 0 6px;
+   align-self: center;
+}
+
+.digit-round-target {
+  background-color: #DBEAFE !important;
+  border-color: #2563EB !important;
+  color: #1E3A8A !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
+}
+
+.digit-round-observe {
+  background-color: #FEF3C7 !important;
+  border-color: #EF4444 !important;
+  color: #991B1B !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);
+  transform: translateY(-2px);
+}
+
+
