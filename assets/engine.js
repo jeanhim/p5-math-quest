@@ -81,7 +81,9 @@
       unitTitle: "單元六（5D1）：複合棒形圖",
       subtitle: "第16–17課｜圖表闡釋與製作",
       icon: "📊",
-      status: "locked"
+      status: "unlocked",
+      file: "topic_03_barchart.json",
+      topicId: "p5_compound_barchart"
     },
     {
       id: "5E1",
@@ -208,7 +210,11 @@
       shapeSolved: false,
       // 代數符號組裝狀態
       algebraBuiltIndices: [],
-      algebraSolved: false
+      algebraSolved: false,
+      // 複合棒形圖與建造師狀態
+      selectedChartBarKey: null,
+      barBuilderGrids: 0,
+      barBuilderSolved: false
     };
   }
 
@@ -838,6 +844,9 @@
     currentSession.shapeSolved = false;
     currentSession.algebraBuiltIndices = [];
     currentSession.algebraSolved = false;
+    currentSession.selectedChartBarKey = null;
+    currentSession.barBuilderGrids = 0;
+    currentSession.barBuilderSolved = false;
 
     // 頂部標籤與難度等級
     document.getElementById("quizLevelBadge").textContent =
@@ -865,6 +874,7 @@
       common_den: "🧪 模式：通分母魔法鍋",
       shape_split: "✂️ 模式：圖形割補／分割機關",
       algebra_build: "🧪 模式：代數符號組裝魔法陣",
+      bar_builder: "🏗️ 模式：棒形圖建造師",
       cannon_choice: "🚀 模式：能量炮極速對決"
     };
     document.getElementById("mechanicBadge").textContent = modeNames[mechanic] || modeNames.cannon_choice;
@@ -877,8 +887,14 @@
     document.getElementById("commonDenArena").classList.add("hidden");
     document.getElementById("shapeSplitArena").classList.add("hidden");
     document.getElementById("algebraBuildArena").classList.add("hidden");
+    document.getElementById("barChartVisualArena").classList.add("hidden");
+    document.getElementById("barBuilderArena").classList.add("hidden");
     const lockHint = document.getElementById("cannonLockHint");
     lockHint.classList.add("hidden");
+
+    if (q.visual && q.visual.type === "compound_bar_chart") {
+      setupCompoundBarChart(q.visual);
+    }
 
     let lockCannons = false;
 
@@ -903,6 +919,11 @@
       setupAlgebraBuildArena(q.algebraConfig);
       lockCannons = true;
       lockHint.textContent = "🔒 先組裝正確代數式即可解鎖炮台！";
+      lockHint.classList.remove("hidden");
+    } else if (mechanic === "bar_builder" && q.barBuilderConfig) {
+      setupBarBuilderArena(q.barBuilderConfig);
+      lockCannons = true;
+      lockHint.textContent = "🔒 先建造正確格數棒條即可解鎖炮台！";
       lockHint.classList.remove("hidden");
     }
 
@@ -1502,6 +1523,235 @@
     }
   }
 
+  // ---------- 視覺圖表：動態複合棒形圖 SVG 渲染器 (compound_bar_chart) ----------
+  function setupCompoundBarChart(visual) {
+    document.getElementById("barChartVisualArena").classList.remove("hidden");
+    document.getElementById("barChartTitle").textContent = visual.title || "複合棒形圖";
+    document.getElementById("barChartScaleBadge").textContent = `1 格代表 ${visual.scalePerGrid} ${visual.unit || ""}`;
+
+    const legendEl = document.getElementById("barChartLegend");
+    legendEl.innerHTML = (visual.series || [])
+      .map(
+        (s) => `
+          <div class="inline-flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+            <span class="w-3.5 h-3.5 rounded-sm inline-block" style="background:${escapeHtml(s.color)}"></span>
+            <span>${escapeHtml(s.label)}</span>
+          </div>
+        `
+      )
+      .join("");
+
+    document.getElementById("barChartAlignNote").textContent =
+      "💡 提示：點擊任何一條棒條，即可畫出虛線對齊刻度讀數！";
+    renderCompoundBarChartSVG(visual);
+  }
+
+  function selectChartBar(catIdx, serIdx) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.visual) return;
+    playTone("pop");
+    const key = `${catIdx}_${serIdx}`;
+    currentSession.selectedChartBarKey = currentSession.selectedChartBarKey === key ? null : key;
+    renderCompoundBarChartSVG(q.visual);
+
+    const noteEl = document.getElementById("barChartAlignNote");
+    if (currentSession.selectedChartBarKey) {
+      const cat = q.visual.categories[catIdx];
+      const ser = q.visual.series[serIdx];
+      const grids = cat.values[serIdx];
+      noteEl.textContent = `📏 已對齊【${cat.name} · ${ser.label}】：${grids} 格（共 ${grids * q.visual.scalePerGrid} ${q.visual.unit || ""}）`;
+    } else {
+      noteEl.textContent = "💡 提示：點擊任何一條棒條，即可畫出虛線對齊刻度讀數！";
+    }
+  }
+
+  function renderCompoundBarChartSVG(visual) {
+    const wrap = document.getElementById("barChartSvgWrap");
+    const maxG = visual.maxGrids || 6;
+    const cats = visual.categories || [];
+    const sers = visual.series || [];
+    const scale = visual.scalePerGrid || 1000;
+
+    if (visual.orientation === "horizontal") {
+      const padL = 78;
+      const padR = 26;
+      const padT = 20;
+      const padB = 42;
+      const plotW = 300;
+      const rowH = Math.max(54, sers.length * 24 + 18);
+      const plotH = cats.length * rowH;
+      const svgW = padL + plotW + padR;
+      const svgH = padT + plotH + padB;
+      const gridPx = plotW / maxG;
+
+      let gridLines = "";
+      for (let g = 0; g <= maxG; g++) {
+        const x = padL + g * gridPx;
+        gridLines += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="#CBD5E1" stroke-width="1.5" />`;
+        gridLines += `<text x="${x}" y="${padT + plotH + 18}" text-anchor="middle" font-size="11" font-weight="800" fill="#475569">${g * scale}</text>`;
+      }
+      gridLines += `<text x="${padL + plotW / 2}" y="${svgH - 6}" text-anchor="middle" font-size="11" font-weight="900" fill="#0F766E">${escapeHtml(visual.unit || "")}</text>`;
+
+      let bars = "";
+      let alignLine = "";
+      cats.forEach((cat, cIdx) => {
+        const catTop = padT + cIdx * rowH;
+        bars += `<text x="${padL - 8}" y="${catTop + rowH / 2 + 4}" text-anchor="end" font-size="12" font-weight="900" fill="#1E293B">${escapeHtml(cat.name)}</text>`;
+        cat.values.forEach((val, sIdx) => {
+          const bh = 20;
+          const y = catTop + 10 + sIdx * (bh + 4);
+          const w = val * gridPx;
+          const key = `${cIdx}_${sIdx}`;
+          const isSel = currentSession.selectedChartBarKey === key;
+          const color = (sers[sIdx] && sers[sIdx].color) || "#3B82F6";
+          bars += `<rect x="${padL}" y="${y}" width="${w}" height="${bh}" rx="4" fill="${color}" stroke="${isSel ? "#0F172A" : "none"}" stroke-width="${isSel ? 2.5 : 0}" style="cursor:pointer" onclick="selectChartBar(${cIdx}, ${sIdx})" />`;
+          if (isSel) {
+            const ax = padL + w;
+            alignLine = `<line x1="${ax}" y1="${y}" x2="${ax}" y2="${padT + plotH}" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="5,3" />
+                         <circle cx="${ax}" cy="${padT + plotH}" r="4" fill="#DC2626" />`;
+          }
+        });
+      });
+
+      wrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${svgH}" class="w-full max-w-md h-auto">${gridLines}${bars}${alignLine}</svg>`;
+      return;
+    }
+
+    // 縱向複合棒形圖 (vertical)
+    const padL = 62;
+    const padR = 20;
+    const padT = 20;
+    const padB = 38;
+    const plotH = 185;
+    const catW = Math.max(88, sers.length * 34 + 28);
+    const plotW = Math.max(240, cats.length * catW);
+    const svgW = padL + plotW + padR;
+    const svgH = padT + plotH + padB;
+    const gridPx = plotH / maxG;
+
+    let gridLines = "";
+    for (let g = 0; g <= maxG; g++) {
+      const y = padT + plotH - g * gridPx;
+      gridLines += `<line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="#CBD5E1" stroke-width="1.5" />`;
+      gridLines += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" font-weight="800" fill="#475569">${g * scale}</text>`;
+    }
+    gridLines += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#334155" stroke-width="2" />`;
+    gridLines += `<line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="#334155" stroke-width="2" />`;
+
+    let bars = "";
+    let alignLine = "";
+    const groupSlotW = plotW / Math.max(1, cats.length);
+    cats.forEach((cat, cIdx) => {
+      const centerX = padL + cIdx * groupSlotW + groupSlotW / 2;
+      bars += `<text x="${centerX}" y="${padT + plotH + 20}" text-anchor="middle" font-size="12" font-weight="900" fill="#1E293B">${escapeHtml(cat.name)}</text>`;
+      const bw = 26;
+      const totalBarsW = cat.values.length * bw + (cat.values.length - 1) * 6;
+      const startX = centerX - totalBarsW / 2;
+      cat.values.forEach((val, sIdx) => {
+        const h = val * gridPx;
+        const x = startX + sIdx * (bw + 6);
+        const y = padT + plotH - h;
+        const key = `${cIdx}_${sIdx}`;
+        const isSel = currentSession.selectedChartBarKey === key;
+        const color = (sers[sIdx] && sers[sIdx].color) || "#3B82F6";
+        bars += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="${color}" stroke="${isSel ? "#0F172A" : "none"}" stroke-width="${isSel ? 2.5 : 0}" style="cursor:pointer" onclick="selectChartBar(${cIdx}, ${sIdx})" />`;
+        if (isSel) {
+          alignLine = `<line x1="${padL}" y1="${y}" x2="${x + bw}" y2="${y}" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="5,3" />
+                       <circle cx="${padL}" cy="${y}" r="4" fill="#DC2626" />`;
+        }
+      });
+    });
+
+    wrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${svgH}" class="w-full max-w-md h-auto">${gridLines}${bars}${alignLine}</svg>`;
+  }
+
+  // ---------- 玩法 F：棒形圖建造師 (bar_builder) ----------
+  function setupBarBuilderArena(cfg) {
+    document.getElementById("barBuilderArena").classList.remove("hidden");
+    renderBarBuilderSVG(cfg);
+  }
+
+  function adjustBarBuilder(delta) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.barBuilderConfig || currentSession.barBuilderSolved || currentSession.answeredCurrent) return;
+    const cfg = q.barBuilderConfig;
+    const nextVal = Math.max(0, Math.min(cfg.maxGrids, currentSession.barBuilderGrids + delta));
+    if (nextVal !== currentSession.barBuilderGrids) {
+      playTone("pop");
+      currentSession.barBuilderGrids = nextVal;
+      renderBarBuilderSVG(cfg);
+    }
+  }
+
+  function renderBarBuilderSVG(cfg) {
+    const wrap = document.getElementById("barBuilderSvgWrap");
+    const readout = document.getElementById("barBuilderReadout");
+    const verifyBtn = document.getElementById("barBuilderVerifyBtn");
+    const g = currentSession.barBuilderGrids;
+    const maxG = cfg.maxGrids || 5;
+    const scale = cfg.scalePerGrid || 10000;
+
+    readout.textContent = `目前高度：${g} 格（${g * scale} ${cfg.unit || ""}）`;
+
+    const padL = 66;
+    const padR = 24;
+    const padT = 20;
+    const padB = 34;
+    const plotW = 200;
+    const plotH = 175;
+    const svgW = padL + plotW + padR;
+    const svgH = padT + plotH + padB;
+    const gridPx = plotH / maxG;
+
+    let gridLines = "";
+    for (let i = 0; i <= maxG * 2; i++) {
+      const val = i * 0.5;
+      const y = padT + plotH - val * gridPx;
+      const isWhole = i % 2 === 0;
+      gridLines += `<line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="${isWhole ? "#94A3B8" : "#E2E8F0"}" stroke-width="${isWhole ? 1.5 : 1}" stroke-dasharray="${isWhole ? "" : "4,3"}" />`;
+      if (isWhole) {
+        gridLines += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" font-weight="800" fill="#475569">${val * scale}</text>`;
+      }
+    }
+
+    const barW = 54;
+    const barX = padL + plotW / 2 - barW / 2;
+    const barH = g * gridPx;
+    const barY = padT + plotH - barH;
+    const barColor = currentSession.barBuilderSolved ? "#10B981" : "#14B8A6";
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 ${svgW} ${svgH}" class="w-full max-w-xs h-auto">
+        ${gridLines}
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#334155" stroke-width="2" />
+        <line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="#334155" stroke-width="2" />
+        <rect x="${barX}" y="${barY}" width="${barW}" height="${barH}" rx="4" fill="${barColor}" stroke="#0F766E" stroke-width="2" />
+        <text x="${padL + plotW / 2}" y="${padT + plotH + 20}" text-anchor="middle" font-size="12" font-weight="900" fill="#1E293B">${escapeHtml(cfg.category || "數據")}</text>
+      </svg>
+    `;
+
+    verifyBtn.disabled = currentSession.barBuilderSolved;
+    verifyBtn.classList.toggle("opacity-50", currentSession.barBuilderSolved);
+    verifyBtn.textContent = currentSession.barBuilderSolved ? "✅ 已鎖定棒條並解鎖炮台！" : "✅ 鎖定棒條並解鎖炮台";
+  }
+
+  function verifyBarBuilder() {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.barBuilderConfig || currentSession.barBuilderSolved || currentSession.answeredCurrent) return;
+    const cfg = q.barBuilderConfig;
+    if (currentSession.barBuilderGrids === cfg.targetGrids) {
+      playTone("slash");
+      currentSession.barBuilderSolved = true;
+      renderBarBuilderSVG(cfg);
+      document.getElementById("cannonLockHint").classList.add("hidden");
+      unlockCannons();
+      showToast(`🏗️ 太棒了！${cfg.rawValue} 湊整至千位後最接近 ${cfg.targetGrids} 格，炮台已解鎖！`);
+    } else {
+      playTone("wrong");
+      showToast(`🤔 仲差少少！先將 ${cfg.rawValue} 湊整至千位，再睇下最接近幾多格！`);
+    }
+  }
+
   // ---------- 能量炮選項渲染與解鎖 ----------
   function renderCannonOptions(q, locked) {
     const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
@@ -1873,6 +2123,9 @@
   window.removeAlgebraSlot = removeAlgebraSlot;
   window.resetAlgebraBuild = resetAlgebraBuild;
   window.verifyAlgebraBuild = verifyAlgebraBuild;
+  window.selectChartBar = selectChartBar;
+  window.adjustBarBuilder = adjustBarBuilder;
+  window.verifyBarBuilder = verifyBarBuilder;
   window.revealNextHint = revealNextHint;
   window.useFiftyFifty = useFiftyFifty;
   window.useShieldItem = useShieldItem;

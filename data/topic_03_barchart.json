@@ -1,0 +1,389 @@
+{
+  "topicId": "p5_compound_barchart",
+  "topicTitle": "複合棒形圖神探",
+  "unitName": "上學期 B 冊 · 單元六（5D1）",
+  "icon": "📊",
+  "themeColor": "teal",
+  "description": "學會闡釋縱向與橫向複合棒形圖、計算半格數值及大數據湊整製圖！",
+  "cheatSheetImage": "images/cheat_sheet_03_barchart.png",
+  "cheatSheetTitle": "複合棒形圖 · 小五速成秘笈",
+  "cheatSheetCards": [
+    {
+      "badge": "口訣 1",
+      "color": "sky",
+      "title": "先睇圖例同刻度！（1 格代表幾多？）",
+      "body": "睇圖第一步一定要睇清楚圖例顏色同坐標軸刻度（例如 1 格代表 1000、10000 或 100000），千祈唔好淨係數格數就當答案！",
+      "example": "6 格 × 每格 1000 人次 ＝ 6000 人次"
+    },
+    {
+      "badge": "口訣 2",
+      "color": "amber",
+      "title": "半格數值要除二！（0.5 格 ＝ 一格嘅一半）",
+      "body": "當棒條去到兩條格線正中間，即係「半格」！將一格代表嘅數值除以 2，再加埋整格嘅數值！",
+      "example": "1 格 = 1000 → 半格 = 500，5.5 格 = 5500"
+    },
+    {
+      "badge": "口訣 3",
+      "color": "pink",
+      "title": "製圖湊整睇「少一位」！（四捨五入法）",
+      "body": "製圖前要將大數據湊整：1 格代表 1000 要湊整至百位；1 格代表 10000 要湊整至千位；1 格代表 100000 要湊整至萬位！",
+      "example": "3460（1 格 1000）→ 湊整至百位 = 3500（3.5 格）"
+    }
+  ],
+  "locked": false,
+  "questions": [
+    {
+      "id": "bc_01",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "slime",
+        "name": "刻度迷糊史萊姆",
+        "taunt": "「點擊棒條可以畫虛線對齊刻度！但記住要乘返每格代表嘅人數呀！」"
+      },
+      "visual": {
+        "type": "compound_bar_chart",
+        "title": "嘉年華會首兩星期機動遊戲載客人次",
+        "orientation": "vertical",
+        "scalePerGrid": 1000,
+        "unit": "人次",
+        "maxGrids": 7,
+        "series": [
+          { "label": "第一星期", "color": "#3B82F6" },
+          { "label": "第二星期", "color": "#F97316" }
+        ],
+        "categories": [
+          { "name": "海盜船", "values": [4.5, 6] },
+          { "name": "過山車", "values": [5.5, 5] }
+        ]
+      },
+      "question": "根據「嘉年華會首兩星期機動遊戲載客人次」縱向複合棒形圖（1 格代表 1000 人次），海盜船第二星期（橙色）載客多少人次？",
+      "options": ["6000 人次", "6 人次", "4500 人次", "600 人次"],
+      "answer": "6000 人次",
+      "commonMistake": "6 人次",
+      "mistakeFeedback": "要睇清楚左邊縱軸刻度，1 格代表 1000 人次，所以 6 格係 6000 人次！",
+      "hintSteps": [
+        "步驟 1：先從圖例確認「第二星期」係橙色棒條，點擊海盜船橙色棒對齊刻度有 6 格。",
+        "步驟 2：每格代表 1000 人次，所以 6 × 1000 = 6000（人次）。"
+      ]
+    },
+    {
+      "id": "bc_02",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "slime",
+        "name": "半格陷阱史萊姆",
+        "taunt": "「5 格半到底係 5500 定 5050 呢？唔好數錯半格呀！」"
+      },
+      "visual": {
+        "type": "compound_bar_chart",
+        "title": "嘉年華會首兩星期機動遊戲載客人次",
+        "orientation": "vertical",
+        "scalePerGrid": 1000,
+        "unit": "人次",
+        "maxGrids": 7,
+        "series": [
+          { "label": "第一星期", "color": "#3B82F6" },
+          { "label": "第二星期", "color": "#F97316" }
+        ],
+        "categories": [
+          { "name": "海盜船", "values": [4.5, 6] },
+          { "name": "過山車", "values": [5.5, 5] }
+        ]
+      },
+      "question": "承上題（1 格代表 1000 人次），過山車第一星期（藍色）佔 5.5 格，即有多少人次？",
+      "options": ["5500 人次", "5050 人次", "5000 人次", "550 人次"],
+      "answer": "5500 人次",
+      "commonMistake": "5050 人次",
+      "mistakeFeedback": "1 格係 1000，半格就係 1000 ÷ 2 = 500，所以 5 格半即係 5000 + 500 = 5500 人次！",
+      "hintSteps": [
+        "步驟 1：5 整格 ＝ 5 × 1000 ＝ 5000 人次。",
+        "步驟 2：半格（0.5 格）＝ 1000 ÷ 2 ＝ 500 人次，合共 5500 人次。"
+      ]
+    },
+    {
+      "id": "bc_03",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "slime",
+        "name": "橫向廢物史萊姆",
+        "taunt": "「橫向棒形圖每格代表 10000 公噸！計清楚相差幾多格！」"
+      },
+      "visual": {
+        "type": "compound_bar_chart",
+        "title": "都市固體廢物每日棄置量",
+        "orientation": "horizontal",
+        "scalePerGrid": 10000,
+        "unit": "公噸",
+        "maxGrids": 5,
+        "series": [
+          { "label": "廚餘", "color": "#10B981" },
+          { "label": "廢紙", "color": "#FACC15" }
+        ],
+        "categories": [
+          { "name": "本年度", "values": [3.5, 2] }
+        ]
+      },
+      "question": "根據「都市固體廢物」橫向複合棒形圖（1 格代表 10000 公噸），廚餘（綠色棒）長 3.5 格，廢紙（黃色棒）長 2 格，廚餘和廢紙相差多少公噸？",
+      "options": ["15000 公噸", "1500 公噸", "55000 公噸", "10500 公噸"],
+      "answer": "15000 公噸",
+      "commonMistake": "1500 公噸",
+      "mistakeFeedback": "兩者相差 3.5 - 2 = 1.5 格，每格代表 10000 公噸（唔係 1000 呀），所以係 15000 公噸！",
+      "hintSteps": [
+        "步驟 1：先計兩條棒相差幾多格：3.5 - 2 = 1.5（格）。",
+        "步驟 2：1 格代表 10000 公噸，0.5 格代表 5000 公噸，所以 1.5 格即 15000 公噸。"
+      ]
+    },
+    {
+      "id": "bc_04",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "收支對決石巨人",
+        "taunt": "「唔好只係比較邊間收入高！『賺到嘅錢』係收入減支出呀！」"
+      },
+      "visual": {
+        "type": "compound_bar_chart",
+        "title": "涼茶分店上月收入與支出",
+        "orientation": "vertical",
+        "scalePerGrid": 100000,
+        "unit": "元",
+        "maxGrids": 6,
+        "series": [
+          { "label": "收入", "color": "#3B82F6" },
+          { "label": "支出", "color": "#EF4444" }
+        ],
+        "categories": [
+          { "name": "旺角店", "values": [4, 2.5] },
+          { "name": "銅鑼灣店", "values": [5, 3] }
+        ]
+      },
+      "question": "根據「涼茶分店上月收入與支出」複合棒形圖（1 格代表 100000 元），旺角店收入 4 格、支出 2.5 格；銅鑼灣店收入 5 格、支出 3 格。哪間分店上月賺得較多？多多少元？",
+      "options": ["銅鑼灣店，多 50000 元", "銅鑼灣店，多 100000 元", "旺角店，多 50000 元", "兩間一樣多"],
+      "answer": "銅鑼灣店，多 50000 元",
+      "commonMistake": "銅鑼灣店，多 100000 元",
+      "mistakeFeedback": "賺到的錢＝收入減支出：旺角店賺 1.5 格（150000 元），銅鑼灣店賺 2 格（200000 元），兩者相差 0.5 格即 50000 元！",
+      "hintSteps": [
+        "步驟 1：旺角店利潤 ＝ 4 - 2.5 = 1.5 格（150000 元）。",
+        "步驟 2：銅鑼灣店利潤 ＝ 5 - 3 = 2 格（200000 元）。",
+        "步驟 3：銅鑼灣店較多，多 2 - 1.5 = 0.5 格 ＝ 50000 元。"
+      ]
+    },
+    {
+      "id": "bc_05",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "湊整數位石巨人",
+        "taunt": "「1 格代表 1000 時，製圖前要湊整至邊一個數位先畫到半格？」"
+      },
+      "visual": {
+        "type": "compound_bar_chart",
+        "title": "製圖示範：1 格代表 1000 次（半格 = 500 次）",
+        "orientation": "vertical",
+        "scalePerGrid": 1000,
+        "unit": "次",
+        "maxGrids": 5,
+        "series": [
+          { "label": "做家務次數（湊整後）", "color": "#8B5CF6" }
+        ],
+        "categories": [
+          { "name": "小五甲班", "values": [3.5] }
+        ]
+      },
+      "question": "老師想製作「一格代表 1000 個單位」的複合棒形圖，統計學生做家務次數。若實際數據是 3460 次，製圖前應先用四捨五入法湊整至哪一個數位？湊整後的數據是多少？",
+      "options": ["百位，3500", "千位，3000", "十位，3460", "百位，3400"],
+      "answer": "百位，3500",
+      "commonMistake": "千位，3000",
+      "mistakeFeedback": "1 格代表 1000 時，半格係 500，所以要湊整至「少一位」即百位（3460 → 3500），先可以準確畫出半格！",
+      "hintSteps": [
+        "步驟 1：製圖湊整口訣：一格代表 1000，要湊整至「少一位」即百位。",
+        "步驟 2：3460 湊整至百位，睇十位數字 6（五入），得出 3500。"
+      ]
+    },
+    {
+      "id": "bc_06",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "訪港旅客石像",
+        "taunt": "「47380 湊整至千位係 47000！喺 1 格 10000 嘅圖入面要畫幾多格？」"
+      },
+      "visual": {
+        "type": "compound_bar_chart",
+        "title": "訪港旅客人數（1 格代表 10000 人）",
+        "orientation": "vertical",
+        "scalePerGrid": 10000,
+        "unit": "人",
+        "maxGrids": 6,
+        "series": [
+          { "label": "某月旅客", "color": "#06B6D4" }
+        ],
+        "categories": [
+          { "name": "該月", "values": [4.5] }
+        ]
+      },
+      "question": "製作「一格代表 10000 個單位」的訪港旅客複合棒形圖時，某月旅客人數為 47380 人，湊整至千位後應在圖表上畫多少格？",
+      "options": ["4.5 格（4 格半）", "5 格", "4 格", "4.7 格"],
+      "answer": "4.5 格（4 格半）",
+      "commonMistake": "5 格",
+      "mistakeFeedback": "47380 湊整至千位係 47000；由於 1 格代表 10000，47000 最接近 45000（4.5 格），唔係 50000（5 格）呀！",
+      "hintSteps": [
+        "步驟 1：47380 用四捨五入法湊整至千位 ＝ 47000。",
+        "步驟 2：1 格代表 10000，半格係 5000。47000 距離 45000 只差 2000（距離 50000 差 3000），所以畫 4.5 格（4 格半）。"
+      ]
+    },
+    {
+      "id": "bc_07",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "十萬大數魔像",
+        "taunt": "「684200 要湊整至『萬位』！睇實千位數字係 4 定 5！」"
+      },
+      "visual": {
+        "type": "compound_bar_chart",
+        "title": "選民登記人數（1 格代表 100000 名）",
+        "orientation": "vertical",
+        "scalePerGrid": 100000,
+        "unit": "名",
+        "maxGrids": 8,
+        "series": [
+          { "label": "選民人數", "color": "#EC4899" }
+        ],
+        "categories": [
+          { "name": "新界東", "values": [7] }
+        ]
+      },
+      "question": "製作「一格代表 100000 個單位」的選民登記複合棒形圖，新界東選區有 684200 名選民，製圖前應湊整至萬位，湊整後是多少？",
+      "options": ["680000", "700000", "690000", "684000"],
+      "answer": "680000",
+      "commonMistake": "700000",
+      "mistakeFeedback": "1 格代表 100000（十萬），製圖前要湊整至「萬位」，千位數字係 4 要捨去，所以係 680000（畫圖時再對齊最接近嘅 700000 即 7 格）！",
+      "hintSteps": [
+        "步驟 1：找出 684200 的萬位數字（8），再睇右邊相鄰的千位數字（4）。",
+        "步驟 2：千位是 4（四捨），捨去後面數字得出 680000。"
+      ]
+    },
+    {
+      "id": "bc_08",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "bar_builder",
+      "monster": {
+        "type": "dragon",
+        "name": "棒條建造工匠龍",
+        "taunt": "「先湊整 26490 至千位，再親手用『+ 0.5 格』拉出正確棒條！」"
+      },
+      "barBuilderConfig": {
+        "title": "某旅遊公司上半年外出旅遊人數",
+        "category": "上半年外出旅遊",
+        "scalePerGrid": 10000,
+        "unit": "人",
+        "maxGrids": 5,
+        "targetGrids": 2.5,
+        "rawValue": 26490,
+        "step": 0.5
+      },
+      "question": "某旅遊公司上半年外出旅遊人數為 26490 人，請先湊整至千位，再在「1 格代表 10000 人」的棒形圖中將棒條拉至正確格數！",
+      "options": ["2.5 格", "3 格", "2 格", "3.5 格"],
+      "answer": "2.5 格",
+      "commonMistake": "3 格",
+      "mistakeFeedback": "26490 湊整至千位係 26000，26000 最接近 25000（距離 1000），所以應拉至 2.5 格（唔係 3 格呀）！",
+      "hintSteps": [
+        "步驟 1：26490 湊整至千位 ＝ 26000。",
+        "步驟 2：每格 10000 人，2.5 格 ＝ 25000 人，最接近 26000，所以拉到 2.5 格。"
+      ]
+    },
+    {
+      "id": "bc_09",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "dragon",
+        "name": "平均數噴火龍",
+        "taunt": "「三間分店合共幾多格？計完平均格數記得乘返每格 10000 元呀！」"
+      },
+      "visual": {
+        "type": "compound_bar_chart",
+        "title": "甲、乙、丙三間分店本月營業額（1 格代表 10000 元）",
+        "orientation": "vertical",
+        "scalePerGrid": 10000,
+        "unit": "元",
+        "maxGrids": 6,
+        "series": [
+          { "label": "本月營業額", "color": "#14B8A6" }
+        ],
+        "categories": [
+          { "name": "甲店", "values": [3] },
+          { "name": "乙店", "values": [4.5] },
+          { "name": "丙店", "values": [4.5] }
+        ]
+      },
+      "question": "在「1 格代表 10000 個單位」的複合棒形圖中，甲、乙、丙三間分店本月營業額分別佔 3 格、4.5 格和 4.5 格，這三間分店平均每間營業額是多少元？",
+      "options": ["40000 元", "4 元", "120000 元", "45000 元"],
+      "answer": "40000 元",
+      "commonMistake": "4 元",
+      "mistakeFeedback": "三店合共 3 + 4.5 + 4.5 = 12 格，平均每店 12 ÷ 3 = 4 格，記得乘以每格 10000 元即 40000 元！",
+      "hintSteps": [
+        "步驟 1：三店總格數 ＝ 3 + 4.5 + 4.5 = 12（格）。",
+        "步驟 2：平均每間分店佔格數 ＝ 12 ÷ 3 = 4（格）。",
+        "步驟 3：4 格 × 10000 元 ＝ 40000 元。"
+      ]
+    },
+    {
+      "id": "bc_10",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "dragon",
+        "name": "圖表錯誤魔王龍",
+        "taunt": "「小明將 2480 本畫成 2 格！神探快啲搵出佢錯喺邊！」"
+      },
+      "visual": {
+        "type": "compound_bar_chart",
+        "title": "小明繪畫嘅圖書館借閱量（1 格代表 1000 本）",
+        "orientation": "vertical",
+        "scalePerGrid": 1000,
+        "unit": "本",
+        "maxGrids": 4,
+        "series": [
+          { "label": "小明錯誤畫法（2 格）", "color": "#F43F5E" },
+          { "label": "正確畫法（2.5 格）", "color": "#10B981" }
+        ],
+        "categories": [
+          { "name": "實際 2480 本", "values": [2, 2.5] }
+        ]
+      },
+      "question": "小明製作「1 格代表 1000 本」的圖書館借閱量複合棒形圖，他將實際借閱量 2480 本畫成了 2 格。請問小明犯了什麼錯誤？",
+      "options": [
+        "他錯誤湊整至千位（2000），應該湊整至百位（2500）並畫 2.5 格",
+        "他應該畫 3 格",
+        "他應該湊整至十位並畫 2.4 格",
+        "他沒有錯誤，2 格是正確的"
+      ],
+      "answer": "他錯誤湊整至千位（2000），應該湊整至百位（2500）並畫 2.5 格",
+      "commonMistake": "他應該畫 3 格",
+      "mistakeFeedback": "1 格代表 1000 時，數據必須湊整至百位（2480 → 2500），畫成 2.5 格才準確（唔係 3 格呀）！",
+      "hintSteps": [
+        "步驟 1：1 格代表 1000 本，製圖前應將 2480 湊整至百位，得出 2500。",
+        "步驟 2：2500 本對應 2.5 格，小明畫成 2 格是因為錯用千位湊整（2000）。"
+      ]
+    }
+  ]
+}

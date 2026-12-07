@@ -360,6 +360,46 @@
           </div>
         </div>
 
+        <!-- ========== 視覺圖表區：動態複合棒形圖 (compound_bar_chart) ========== -->
+        <div id="barChartVisualArena" class="hidden mt-5 bg-gradient-to-br from-sky-50 via-teal-50 to-indigo-50 rounded-2xl p-4 sm:p-5 border-2 border-teal-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 id="barChartTitle" class="text-sm sm:text-base font-black text-slate-900"></h4>
+            <span id="barChartScaleBadge" class="px-2.5 py-1 rounded-full bg-teal-600 text-white text-xs font-black"></span>
+          </div>
+          <div id="barChartLegend" class="flex flex-wrap items-center gap-3 text-xs font-black text-slate-700"></div>
+          <div id="barChartSvgWrap" class="bg-white rounded-2xl p-3 border border-teal-200 overflow-x-auto flex justify-center"></div>
+          <div id="barChartAlignNote" class="text-center text-xs font-bold text-teal-800">
+            💡 提示：點擊任何一條棒條，即可畫出虛線對齊刻度讀數！
+          </div>
+        </div>
+
+        <!-- ========== 互動遊戲區 F：棒形圖建造師 (bar_builder) ========== -->
+        <div id="barBuilderArena" class="hidden mt-5 bg-gradient-to-br from-teal-50 via-emerald-50 to-sky-50 rounded-2xl p-4 sm:p-5 border-2 border-teal-300 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="px-3 py-1 rounded-full bg-teal-600 text-white text-xs font-black">
+              🏗️ 棒形圖建造師：先湊整，再加減半格拉出正確棒條！
+            </span>
+            <span id="barBuilderReadout" class="px-3 py-1 rounded-full bg-white border border-teal-300 text-teal-900 text-xs font-black">
+              目前高度：0 格
+            </span>
+          </div>
+          <div id="barBuilderSvgWrap" class="bg-white rounded-2xl p-3 border border-teal-200 flex justify-center"></div>
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button type="button" onclick="adjustBarBuilder(-0.5)"
+              class="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 text-slate-800 font-black text-sm sm:text-base btn-3d">
+              ➖ 減少 0.5 格
+            </button>
+            <button type="button" onclick="adjustBarBuilder(0.5)"
+              class="px-5 py-3 rounded-2xl bg-teal-500 hover:bg-teal-600 text-white font-black text-sm sm:text-base btn-3d">
+              ➕ 增加 0.5 格
+            </button>
+            <button type="button" id="barBuilderVerifyBtn" onclick="verifyBarBuilder()"
+              class="px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-700 hover:to-teal-700 text-white font-black text-sm sm:text-base btn-3d">
+              ✅ 鎖定棒條並解鎖炮台
+            </button>
+          </div>
+        </div>
+
         <!-- ========== 能量炮作答區 (四選一攻擊炮台) ========== -->
         <div id="cannonSection" class="mt-6">
           <div class="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-2.5 flex flex-wrap items-center justify-between gap-2">
