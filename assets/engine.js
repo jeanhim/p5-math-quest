@@ -193,6 +193,8 @@
       maxCombo: 0,
       sessionCoins: 0,
       heroHp: 100,
+      monsterHp: 100,
+      monsterMaxHp: 100,
       hasFailedCurrent: false,
       hintsRevealed: 0,
       answeredCurrent: false,
@@ -886,11 +888,12 @@
     }
 
     const monster = q.monster || { type: "slime", name: "數學小怪獸", taunt: "「接招吧！」" };
+    currentSession.monsterMaxHp = Number(monster.maxHp) > 0 ? Number(monster.maxHp) : 100;
+    currentSession.monsterHp = currentSession.monsterMaxHp;
     document.getElementById("monsterSprite").innerHTML = getMonsterVisualHTML(monster.type, false);
     document.getElementById("monsterName").textContent = monster.name;
     document.getElementById("monsterTaunt").innerHTML = formatMathHTML(monster.taunt);
-    document.getElementById("monsterHpText").textContent = "100%";
-    document.getElementById("monsterHpBar").style.width = "100%";
+    updateMonsterHpUI(monster.type);
     document.getElementById("damageOverlay").innerHTML = "";
 
     const modeNames = {
@@ -2221,15 +2224,63 @@
   // =========================================================================
   // 10. 作答攻擊判定與勇者道具技能
   // =========================================================================
+  function normalizeAnswer(val) {
+    return String(val ?? "").replace(/\s+/g, " ").trim();
+  }
+
+  function updateMonsterHpUI(monsterType) {
+    const maxHp = Math.max(1, Number(currentSession.monsterMaxHp) || 100);
+    const hp = Math.max(0, Math.min(maxHp, Number(currentSession.monsterHp) || 0));
+    const pct = Math.round((hp / maxHp) * 100);
+
+    const hpBar = document.getElementById("monsterHpBar");
+    const hpText = document.getElementById("monsterHpText");
+    if (hpBar) {
+      hpBar.style.width = `${pct}%`;
+    }
+    if (hpText) {
+      hpText.textContent = hp <= 0 ? `0/${maxHp} (0% 擊倒!)` : `${hp}/${maxHp} (${pct}%)`;
+    }
+    if (hp <= 0) {
+      const spriteEl = document.getElementById("monsterSprite");
+      if (spriteEl) {
+        spriteEl.innerHTML = getMonsterVisualHTML(monsterType || "slime", true);
+      }
+    }
+  }
+
+  function applyMonsterDamage(damageAmount, monsterType) {
+    const beforeHp = Number(currentSession.monsterHp) || 0;
+    const dmg = Math.max(0, Number(damageAmount) || 0);
+    currentSession.monsterHp = Math.max(0, beforeHp - dmg);
+    console.log(`[P5MQ] 怪獸扣血：${beforeHp} -> ${currentSession.monsterHp} (傷害 -${dmg})`);
+    updateMonsterHpUI(monsterType);
+
+    const monsterBox = document.getElementById("monsterBox");
+    if (monsterBox) {
+      monsterBox.classList.remove("animate-shake");
+      void monsterBox.offsetWidth;
+      monsterBox.classList.add("animate-shake");
+      setTimeout(() => monsterBox.classList.remove("animate-shake"), 400);
+    }
+  }
+
   function handleOptionSelect(btnEl, selectedValue) {
     if (currentSession.answeredCurrent) return;
     const q = currentSession.questions[currentSession.currentIndex];
+    if (!q) return;
+
     const feedbackBox = document.getElementById("feedbackBox");
     const fbIcon = document.getElementById("feedbackIcon");
     const fbTitle = document.getElementById("feedbackTitle");
     const fbBody = document.getElementById("feedbackBody");
 
-    if (selectedValue === q.answer) {
+    const normSelected = normalizeAnswer(selectedValue);
+    const normAnswer = normalizeAnswer(q.answer);
+    const isCorrect = normSelected === normAnswer;
+    console.log(`[P5MQ] 答案比對 [${q.id}]: 學生="${normSelected}" vs 正解="${normAnswer}" => ${isCorrect ? "正確" : "錯誤"}`);
+
+    if (isCorrect) {
       currentSession.answeredCurrent = true;
       if (speedTimerInterval) clearInterval(speedTimerInterval);
       playTone("laser");
@@ -2261,15 +2312,12 @@
       saveProgress();
       document.getElementById("headerCoins").textContent = userSave.coins;
 
-      document.getElementById("monsterHpText").textContent = "0% (擊倒!)";
-      document.getElementById("monsterHpBar").style.width = "0%";
-      const monsterBox = document.getElementById("monsterBox");
-      monsterBox.classList.add("animate-shake");
-      setTimeout(() => monsterBox.classList.remove("animate-shake"), 400);
-      document.getElementById("monsterSprite").innerHTML = getMonsterVisualHTML("slime", true);
+      const monsterType = (q.monster && q.monster.type) || "slime";
+      const damage = currentSession.monsterMaxHp || 100;
+      applyMonsterDamage(damage, monsterType);
 
       const dmgOverlay = document.getElementById("damageOverlay");
-      dmgOverlay.innerHTML = `<div class="damage-floater text-2xl sm:text-3xl font-black text-amber-300 drop-shadow-md">-999 HP! (+${earnedCoins}🪙)</div>`;
+      dmgOverlay.innerHTML = `<div class="damage-floater text-2xl sm:text-3xl font-black text-amber-300 drop-shadow-md">-${damage} HP! (+${earnedCoins}🪙)</div>`;
 
       feedbackBox.className = "mt-5 rounded-2xl p-4 sm:p-5 border-2 bg-emerald-50 border-emerald-300 text-emerald-950 animate-pop";
       fbIcon.textContent = "💥";
@@ -2311,7 +2359,7 @@
 
       updateBattleHud();
 
-      if (q.commonMistake && selectedValue === q.commonMistake && q.mistakeFeedback) {
+      if (q.commonMistake && normSelected === normalizeAnswer(q.commonMistake) && q.mistakeFeedback) {
         feedbackBox.className = "mt-5 rounded-2xl p-4 sm:p-5 border-2 bg-amber-50 border-amber-400 text-amber-950 animate-pop";
         fbIcon.textContent = "⚠️";
         fbTitle.textContent = "差少少就中怪獸陷阱啦！老師一對一防伏提醒：";
