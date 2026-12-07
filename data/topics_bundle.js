@@ -1489,34 +1489,34 @@ window.P5_TOPICS_FALLBACK = [
 ,
 {
   "topicId": "p5_polygon_area",
-  "topicTitle": "多邊形面積神殿",
-  "unitName": "五年級上學期 · 單元四",
+  "topicTitle": "多邊形面積建築師",
+  "unitName": "上學期 A 冊 · 單元三（5M1）",
   "icon": "📐",
   "themeColor": "amber",
-  "description": "親手割補平行四邊形、拼接三角形同分割組合圖形，破解面積機關！",
-  "cheatSheetImage": "images/cheat_sheet_03.png",
-  "cheatSheetTitle": "多邊形面積 · 可愛秘笈卡",
+  "description": "破解平行四邊形、鈍角三角形外高、梯形反求底高同 L 形分割填補法！",
+  "cheatSheetImage": "images/cheat_sheet_06_area.png",
+  "cheatSheetTitle": "多邊形面積 · 小五速成秘笈",
   "cheatSheetCards": [
     {
-      "badge": "絕招 1",
+      "badge": "口訣 1",
       "color": "sky",
-      "title": "平行四邊形面積 ＝ 底 × 高（唔係斜邊！）",
-      "body": "高一定要同底「互相垂直（90°）」！將左邊三角形割補去右邊，就睇到佢其實等於一個長方形！",
-      "example": "面積 ＝ 底 × 垂直高"
+      "title": "搵準垂直對應高！（唔係斜邊！）",
+      "body": "平行四邊形面積 ＝ 底 × 高。高一定要同底成直角（90°），鈍角三角形嘅高仲可能會畫喺圖形外面！",
+      "example": "平行四邊形面積 ＝ 底 × 垂直高"
     },
     {
-      "badge": "絕招 2",
+      "badge": "口訣 2",
       "color": "amber",
-      "title": "三角形同梯形，記住最後要「÷ 2」！",
-      "body": "兩個完全一樣嘅三角形可以拼成一個平行四邊形，兩個一樣嘅梯形都可以！所以計完面積千祈唔好漏咗「÷ 2」！",
-      "example": "三角形：底 × 高 ÷ 2 ｜ 梯形：(上底 + 下底) × 高 ÷ 2"
+      "title": "三角形同梯形，最後記得「÷ 2」！",
+      "body": "三角形 ＝ 底 × 高 ÷ 2；梯形 ＝ (上底 + 下底) × 高 ÷ 2。逆向已知面積求底或高時，記得先將面積「× 2」還原！",
+      "example": "三角形高 ＝ 面積 × 2 ÷ 底"
     },
     {
-      "badge": "絕招 3",
+      "badge": "口訣 3",
       "color": "pink",
-      "title": "組合多邊形兩大心法：「分割法」同「填補法」",
-      "body": "見到 L 形或凹入去嘅圖形，可以用虛線「分割」成兩個簡單圖形相加，或者用「大圖形減細洞」！",
-      "example": "總面積 ＝ 圖形 A + 圖形 B （或 大長方形 - 剪去部分）"
+      "title": "不規則圖形兩大絕招：「分割法」或「填補法」",
+      "body": "遇到 L 形多邊形或挖空圖形，可以「分割」成兩個長方形相加，或者用「大長方形面積減去缺口面積」！",
+      "example": "L 形面積 ＝ 大長方形 － 缺口長方形"
     }
   ],
   "locked": false,
@@ -1525,139 +1525,275 @@ window.P5_TOPICS_FALLBACK = [
       "id": "pa_01",
       "level": 1,
       "levelLabel": "Level 1（熱身）",
-      "mechanic": "shape_split",
+      "mechanic": "cannon_choice",
       "monster": {
         "type": "slime",
-        "name": "斜邊迷惑史萊姆",
-        "taunt": "「呢個平行四邊形有底 12 cm、斜邊 9 cm、高 7 cm，唔好乘錯邊呀！」"
+        "name": "斜邊干擾史萊姆",
+        "taunt": "「有底 12 cm、斜邊 10 cm、高 8 cm，千祈唔好乘錯斜邊呀！」"
       },
-      "shapeConfig": {
-        "mode": "cut_move",
-        "instruction": "把左邊橙色三角形「拖拉」或「點擊」移到右邊虛線框，睇下點樣變成長方形！",
-        "base": 12,
-        "height": 7,
-        "slant": 9
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "parallelogram",
+        "baseText": "底 12 cm",
+        "heightText": "高 8 cm",
+        "slantText": "斜邊 10 cm"
       },
-      "question": "右圖平行四邊形的底是 12 cm，高是 7 cm，斜邊是 9 cm。先做「割補變身」，再選出面積！",
-      "options": ["84 cm²", "108 cm²", "63 cm²", "42 cm²"],
-      "answer": "84 cm²",
-      "commonMistake": "108 cm²",
-      "mistakeFeedback": "中咗斜邊陷阱！108 係用咗底 × 斜邊（12 × 9）。割補變成長方形後，闊度只係垂直嘅「高 7 cm」，所以係 12 × 7 = 84 cm²！",
+      "question": "一個平行四邊形的底是 12 cm，斜邊長 10 cm，對應的高是 8 cm，它的面積是多少？",
+      "options": ["96 cm²", "120 cm²", "80 cm²", "48 cm²"],
+      "answer": "96 cm²",
+      "commonMistake": "120 cm²",
+      "mistakeFeedback": "千祈唔好用底乘斜邊！高一定要同底成「直角（90°）」，所以係 12 × 8 = 96 cm²！",
       "hintSteps": [
-        "步驟 1：平行四邊形割補後變成一個長 12 cm、闊 7 cm 嘅長方形。",
-        "步驟 2：面積 ＝ 底 × 高 ＝ 12 × 7 ＝ 84（cm²）。"
+        "步驟 1：找出互相垂直的底（12 cm）和高（8 cm），斜邊 10 cm 是干擾數字。",
+        "步驟 2：平行四邊形面積 ＝ 12 × 8 ＝ 96（cm²）。"
       ]
     },
     {
       "id": "pa_02",
       "level": 1,
       "levelLabel": "Level 1（熱身）",
-      "mechanic": "shape_split",
+      "mechanic": "cannon_choice",
       "monster": {
-        "type": "golem",
-        "name": "忘記除二石巨人",
-        "taunt": "「底 10 cm、高 6 cm，試下拼多個三角形出嚟睇下！」"
+        "type": "slime",
+        "name": "交通標誌史萊姆",
+        "taunt": "「底 14 cm、高 9 cm，計完乘數千祈唔好漏咗『÷ 2』！」"
       },
-      "shapeConfig": {
-        "mode": "double_tri",
-        "instruction": "拖拉或點擊「複製旋轉三角形」放入虛線框，觀察兩個三角形點樣拼成平行四邊形！",
-        "base": 10,
-        "height": 6
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "triangle",
+        "baseText": "底 14 cm",
+        "heightText": "高 9 cm"
       },
-      "question": "一個三角形的底是 10 cm，高是 6 cm。先完成「雙三角拼合」，再發射原本一個三角形的面積！",
-      "options": ["30 cm²", "60 cm²", "16 cm²", "15 cm²"],
-      "answer": "30 cm²",
-      "commonMistake": "60 cm²",
-      "mistakeFeedback": "60 cm² 係「兩個」三角形拼成平行四邊形嘅面積呀！題目只問「一個」三角形，記得最後要「÷ 2」等於 30 cm²！",
+      "question": "一個三角形交通標誌牌的底是 14 cm，高是 9 cm，這個標誌牌的面積是多少？",
+      "options": ["63 cm²", "126 cm²", "46 cm²", "72 cm²"],
+      "answer": "63 cm²",
+      "commonMistake": "126 cm²",
+      "mistakeFeedback": "三角形面積公式係「底 × 高 ÷ 2」，14 × 9 = 126 之後一定要記得除以 2，得出 63 cm²！",
       "hintSteps": [
-        "步驟 1：兩個相同三角形拼成平行四邊形，面積係 10 × 6 = 60（cm²）。",
-        "步驟 2：原本一個三角形佔一半，所以 60 ÷ 2 = 30（cm²）。"
+        "步驟 1：套用三角形面積公式：底 × 高 ÷ 2。",
+        "步驟 2：14 × 9 ÷ 2 = 126 ÷ 2 = 63（cm²）。"
       ]
     },
     {
       "id": "pa_03",
-      "level": 2,
-      "levelLabel": "Level 2（核心）",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
       "mechanic": "cannon_choice",
       "monster": {
-        "type": "golem",
-        "name": "梯形守護石像",
-        "taunt": "「上底 5 cm、下底 9 cm、高 6 cm，考你記唔記得梯形公式！」"
+        "type": "slime",
+        "name": "鈍角外高幽靈",
+        "taunt": "「條高畫咗喺三角形外面喎！睇清楚邊條先係垂直高！」"
       },
-      "question": "一個梯形的上底是 5 cm，下底是 9 cm，高是 6 cm，它的面積是多少？",
-      "options": ["42 cm²", "84 cm²", "27 cm²", "70 cm²"],
-      "answer": "42 cm²",
-      "commonMistake": "84 cm²",
-      "mistakeFeedback": "你計到 (5 + 9) × 6 = 84 好準，不過梯形公式最後同三角形一樣都要「÷ 2」，記得除以 2 得出 42 cm²！",
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "obtuse_triangle",
+        "baseText": "底 10 m",
+        "heightText": "高 6 m",
+        "slantText": "斜邊 13 m"
+      },
+      "question": "觀察右圖鈍角三角形，底邊長 10 m，向底邊延長線所作的垂直高為 6 m，另一條斜邊長 13 m，求三角形面積。",
+      "options": ["30 m²", "65 m²", "60 m²", "39 m²"],
+      "answer": "30 m²",
+      "commonMistake": "65 m²",
+      "mistakeFeedback": "鈍角三角形嘅高會畫喺圖形外面，一樣要搵有直角符號嗰條垂直虛線（6 m），計算 10 × 6 ÷ 2 = 30 m²！",
       "hintSteps": [
-        "步驟 1：先計上底加下底：5 + 9 = 14（cm）。",
-        "步驟 2：再乘高除以 2：14 × 6 ÷ 2 = 84 ÷ 2 = 42（cm²）。"
+        "步驟 1：認準底邊延長線上帶直角符號的垂直虛線，高是 6 m（斜邊 13 m 不用計算）。",
+        "步驟 2：面積 ＝ 10 × 6 ÷ 2 ＝ 30（m²）。"
       ]
     },
     {
       "id": "pa_04",
       "level": 2,
       "levelLabel": "Level 2（核心）",
-      "mechanic": "shape_split",
+      "mechanic": "cannon_choice",
       "monster": {
-        "type": "slime",
-        "name": "L形迷宮史萊姆",
-        "taunt": "「右邊個長方形嘅底唔係 11 cm 咁長㗎，自己用剪刀剪開計啦！」"
+        "type": "golem",
+        "name": "梯形花圃石巨人",
+        "taunt": "「上底 7 m、下底 13 m、高 6 m，梯形公式最後記住除 2 呀！」"
       },
-      "shapeConfig": {
-        "mode": "split_compound",
-        "instruction": "點擊或拖動虛線「魔法剪刀」，將 L 形分割成兩個長方形睇清各自尺寸！"
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "trapezoid",
+        "topText": "上底 7 m",
+        "bottomText": "下底 13 m",
+        "heightText": "高 6 m"
       },
-      "question": "下圖 L 形多邊形總底長 11 cm、左高 10 cm、左寬 4 cm、右高 5 cm。先分割圖形，再計總面積！",
-      "options": ["75 cm²", "95 cm²", "110 cm²", "55 cm²"],
-      "answer": "75 cm²",
-      "commonMistake": "95 cm²",
-      "mistakeFeedback": "小心重疊邊長！左邊長方形闊 4 cm，所以右邊長方形嘅底係 11 - 4 = 7 cm（唔係 11 cm），即 4 × 10 + 7 × 5 = 75 cm²！",
+      "question": "一個梯形花圃的上底是 7 m，下底是 13 m，高是 6 m，花圃的面積是多少？",
+      "options": ["60 m²", "120 m²", "40 m²", "91 m²"],
+      "answer": "60 m²",
+      "commonMistake": "120 m²",
+      "mistakeFeedback": "梯形面積係「(上底 + 下底) × 高 ÷ 2」，先計 (7 + 13) × 6 = 120，最後記得除以 2 變成 60 m²！",
       "hintSteps": [
-        "步驟 1：直向分割後，左邊長方形面積 ＝ 4 × 10 ＝ 40（cm²）。",
-        "步驟 2：右邊長方形嘅底 ＝ 11 - 4 ＝ 7（cm），面積 ＝ 7 × 5 ＝ 35（cm²）。",
-        "步驟 3：總面積 ＝ 40 + 35 ＝ 75（cm²）。"
+        "步驟 1：先計上底加下底：7 + 13 = 20（m）。",
+        "步驟 2：再乘高除以 2：20 × 6 ÷ 2 = 60（m²）。"
       ]
     },
     {
       "id": "pa_05",
-      "level": 3,
-      "levelLabel": "Level 3（挑戰）",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
       "mechanic": "cannon_choice",
       "monster": {
-        "type": "dragon",
-        "name": "逆向求高飛龍",
-        "taunt": "「已知面積反求高度！直接除底就會中我圈套！」"
+        "type": "golem",
+        "name": "直角梯形魔像",
+        "taunt": "「一條腰 5 cm、一條斜腰 7 cm，邊條先係直角梯形嘅高？」"
       },
-      "question": "一個三角形的面積是 36 cm²，它的底是 9 cm，這個三角形的高是多少 cm？",
-      "options": ["8 cm", "4 cm", "18 cm", "9 cm"],
-      "answer": "8 cm",
-      "commonMistake": "4 cm",
-      "mistakeFeedback": "中圈套啦！因為三角形面積係「底 × 高 ÷ 2」，逆向搵高時要將面積「先乘返 2」（36 × 2 = 72），再除以底 9 = 8 cm！",
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "right_trapezoid",
+        "topText": "上底 8 cm",
+        "bottomText": "下底 12 cm",
+        "heightText": "高 5 cm",
+        "slantText": "斜腰 7 cm"
+      },
+      "question": "一個直角梯形的上底是 8 cm，下底是 12 cm，垂直的一腰長 5 cm，另一條斜腰長 7 cm，求它的面積。",
+      "options": ["50 cm²", "70 cm²", "100 cm²", "35 cm²"],
+      "answer": "50 cm²",
+      "commonMistake": "70 cm²",
+      "mistakeFeedback": "直角梯形入面，同上下底成直角嗰條垂直腰（5 cm）就係「高」，唔好誤用斜腰 7 cm 呀！計算 (8 + 12) × 5 ÷ 2 = 50 cm²。",
       "hintSteps": [
-        "步驟 1：先將三角形面積乘以 2，還原成平行四邊形面積：36 × 2 = 72（cm²）。",
-        "步驟 2：用 72 ÷ 底 9 = 8（cm），所以高係 8 cm。"
+        "步驟 1：直角梯形垂直的腰（5 cm）就是高。",
+        "步驟 2：面積 ＝ (8 + 12) × 5 ÷ 2 ＝ 20 × 5 ÷ 2 ＝ 50（cm²）。"
       ]
     },
     {
       "id": "pa_06",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "反求底邊石像",
+        "taunt": "「平行四邊形面積係 108 cm²，反求底長洗唔洗乘 2 㗎？」"
+      },
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "parallelogram",
+        "baseText": "底 ? cm",
+        "heightText": "高 9 cm",
+        "areaText": "面積 108 cm²"
+      },
+      "question": "一塊平行四邊形木板的面積是 108 cm²，已知它的高是 9 cm，對應的底長多少 cm？",
+      "options": ["12 cm", "24 cm", "6 cm", "99 cm"],
+      "answer": "12 cm",
+      "commonMistake": "24 cm",
+      "mistakeFeedback": "平行四邊形面積公式無除以 2，所以反求底長直接用「面積 ÷ 高」：108 ÷ 9 = 12 cm，唔好乘 2！",
+      "hintSteps": [
+        "步驟 1：平行四邊形面積 ＝ 底 × 高，因此 底 ＝ 面積 ÷ 高。",
+        "步驟 2：108 ÷ 9 = 12（cm）。"
+      ]
+    },
+    {
+      "id": "pa_07",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "錦旗反求高石巨人",
+        "taunt": "「三角形面積 84 cm²、底 14 cm，直接 84 ÷ 14 就中陷阱啦！」"
+      },
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "triangle",
+        "baseText": "底 14 cm",
+        "heightText": "高 ? cm",
+        "areaText": "面積 84 cm²"
+      },
+      "question": "一面三角形錦旗的面積是 84 cm²，底邊長 14 cm，這面錦旗的高是多少 cm？",
+      "options": ["12 cm", "6 cm", "24 cm", "70 cm"],
+      "answer": "12 cm",
+      "commonMistake": "6 cm",
+      "mistakeFeedback": "逆向反求三角形嘅高，一定要先將面積「× 2」還原成平行四邊形，再除以底：84 × 2 ÷ 14 = 12 cm！",
+      "hintSteps": [
+        "步驟 1：先將面積乘以 2：84 × 2 = 168（cm²）。",
+        "步驟 2：再除以底：168 ÷ 14 = 12（cm）。"
+      ]
+    },
+    {
+      "id": "pa_08",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "dragon",
+        "name": "梯形反求底火龍",
+        "taunt": "「已知面積 45 cm²、上底 4 cm、高 6 cm，點樣搵出下底？」"
+      },
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "trapezoid",
+        "topText": "上底 4 cm",
+        "bottomText": "下底 ? cm",
+        "heightText": "高 6 cm",
+        "areaText": "面積 45 cm²"
+      },
+      "question": "一個梯形的面積是 45 cm²，上底是 4 cm，高是 6 cm，它的下底長多少 cm？",
+      "options": ["11 cm", "3.5 cm", "15 cm", "7.5 cm"],
+      "answer": "11 cm",
+      "commonMistake": "3.5 cm",
+      "mistakeFeedback": "先將面積乘 2 再除以高，求出「上底 + 下底」：45 × 2 ÷ 6 = 15 cm，再減去上底 4 cm 得出下底 11 cm！",
+      "hintSteps": [
+        "步驟 1：求（上底 + 下底）＝ 面積 × 2 ÷ 高 ＝ 45 × 2 ÷ 6 ＝ 15（cm）。",
+        "步驟 2：下底 ＝ 15 - 上底 4 ＝ 11（cm）。"
+      ]
+    },
+    {
+      "id": "pa_09",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "polygon_slicer",
+      "monster": {
+        "type": "dragon",
+        "name": "L形迷宮建築龍",
+        "taunt": "「先切換『✂️ 分割／填補視圖』睇清兩塊長方形或缺口尺寸，再發射答案！」"
+      },
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "l_shape",
+        "outerH": 10,
+        "outerW": 12,
+        "cutW": 7,
+        "cutH": 6
+      },
+      "question": "觀察右圖 L 形多邊形，外圍左邊總高 10 cm、底邊總長 12 cm，右上角缺口寬 7 cm、高 6 cm。利用分割或填補法計算這個 L 形多邊形的面積。",
+      "options": ["78 cm²", "120 cm²", "42 cm²", "90 cm²"],
+      "answer": "78 cm²",
+      "commonMistake": "120 cm²",
+      "mistakeFeedback": "用填補法最快：大長方形 12 × 10 = 120 cm²，記得減去右上角缺口 7 × 6 = 42 cm²，得出 78 cm²！",
+      "hintSteps": [
+        "步驟 1（填補法）：完整大長方形面積 ＝ 12 × 10 ＝ 120（cm²）。",
+        "步驟 2：右上角缺口面積 ＝ 7 × 6 ＝ 42（cm²）。",
+        "步驟 3：L 形面積 ＝ 120 - 42 ＝ 78（cm²）。"
+      ]
+    },
+    {
+      "id": "pa_10",
       "level": 3,
       "levelLabel": "Level 3（挑戰）",
       "mechanic": "cannon_choice",
       "monster": {
         "type": "dragon",
-        "name": "神殿面積龍王",
-        "taunt": "「大長方形入面挖咗個三角形洞！計清楚扣幾多先好發射！」"
+        "name": "草地水池終極龍王",
+        "taunt": "「長方形草地中間挖走一個三角形水池！扣面積時記得除以 2 呀！」"
       },
-      "question": "一張長 14 cm、闊 10 cm 的長方形卡紙，從正中央剪去一個底 6 cm、高 5 cm 的三角形洞，餘下卡紙面積是多少？",
-      "options": ["125 cm²", "110 cm²", "155 cm²", "130 cm²"],
-      "answer": "125 cm²",
-      "commonMistake": "110 cm²",
-      "mistakeFeedback": "110 cm² 係減錯咗 30 cm²！剪去嘅係「三角形」，面積要「6 × 5 ÷ 2 = 15 cm²」，所以係 140 - 15 = 125 cm²！",
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "rect_minus_tri",
+        "rectW": 16,
+        "rectH": 10,
+        "triBase": 6,
+        "triHeight": 4
+      },
+      "question": "在一個長 16 m、闊 10 m 的長方形草地中間，開闢了一個底 6 m、高 4 m 的三角形水池，餘下草地的面積是多少 m²？",
+      "options": ["148 m²", "136 m²", "160 m²", "172 m²"],
+      "answer": "148 m²",
+      "commonMistake": "136 m²",
+      "mistakeFeedback": "三角形水池面積要記得除以 2：6 × 4 ÷ 2 = 12 m²，再用長方形 160 m² 減去 12 m² 得出 148 m²（136 係漏咗除 2 呀）！",
       "hintSteps": [
-        "步驟 1：大長方形面積 ＝ 14 × 10 ＝ 140（cm²）。",
-        "步驟 2：剪去三角形面積 ＝ 6 × 5 ÷ 2 ＝ 15（cm²）。",
-        "步驟 3：餘下面積 ＝ 140 - 15 ＝ 125（cm²）。"
+        "步驟 1：長方形草地總面積 ＝ 16 × 10 ＝ 160（m²）。",
+        "步驟 2：三角形水池面積 ＝ 6 × 4 ÷ 2 ＝ 12（m²）。",
+        "步驟 3：餘下草地面積 ＝ 160 - 12 ＝ 148（m²）。"
       ]
     }
   ]

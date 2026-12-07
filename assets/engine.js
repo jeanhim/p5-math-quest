@@ -49,8 +49,8 @@
       unitTitle: "單元三（5M1）：面積",
       subtitle: "第7–10課｜平行四邊形、三角形、梯形與多邊形",
       icon: "📐",
-      status: "locked",
-      file: "topic_03_polygon_area.json",
+      status: "unlocked",
+      file: "topic_06_area.json",
       topicId: "p5_polygon_area"
     },
     // 【上學期 B 冊】
@@ -223,7 +223,10 @@
       // 分數加減輔助：通分母配對鎖與借位切餅動畫
       helperLcmOpen: false,
       helperLcmSolved: false,
-      helperBorrowOpen: false
+      helperBorrowOpen: false,
+      // 幾何 SVG 與 L 形分割／填補視圖狀態
+      polygonSliceMode: "original",
+      polygonSlicerSolved: false
     };
   }
 
@@ -867,6 +870,8 @@
     currentSession.helperLcmOpen = false;
     currentSession.helperLcmSolved = false;
     currentSession.helperBorrowOpen = false;
+    currentSession.polygonSliceMode = "original";
+    currentSession.polygonSlicerSolved = false;
 
     // 頂部標籤與難度等級
     document.getElementById("quizLevelBadge").textContent =
@@ -895,6 +900,7 @@
       shape_split: "✂️ 模式：圖形割補／分割機關",
       algebra_build: "🧪 模式：代數符號組裝魔法陣",
       bar_builder: "🏗️ 模式：棒形圖建造師",
+      polygon_slicer: "✂️ 模式：多邊形分割／填補視圖",
       cannon_choice: "🚀 模式：能量炮極速對決"
     };
     document.getElementById("mechanicBadge").textContent = modeNames[mechanic] || modeNames.cannon_choice;
@@ -911,11 +917,16 @@
     document.getElementById("barBuilderArena").classList.add("hidden");
     document.getElementById("digitRadarArena").classList.add("hidden");
     document.getElementById("fractionHelperArena").classList.add("hidden");
+    document.getElementById("geometrySvgArena").classList.add("hidden");
     const lockHint = document.getElementById("cannonLockHint");
     lockHint.classList.add("hidden");
 
     if (q.visual && q.visual.type === "compound_bar_chart") {
       setupCompoundBarChart(q.visual);
+    }
+
+    if (q.visual && q.visual.type === "geometry_svg") {
+      setupGeometrySvgArena(q.visual, mechanic === "polygon_slicer");
     }
 
     if (q.radarConfig) {
@@ -954,6 +965,10 @@
       setupBarBuilderArena(q.barBuilderConfig);
       lockCannons = true;
       lockHint.textContent = "🔒 先建造正確格數棒條即可解鎖炮台！";
+      lockHint.classList.remove("hidden");
+    } else if (mechanic === "polygon_slicer") {
+      lockCannons = true;
+      lockHint.textContent = "🔒 點擊「✂️ 分割視圖」或「🧩 填補視圖」即可解鎖炮台！";
       lockHint.classList.remove("hidden");
     }
 
@@ -2024,6 +2039,147 @@
     }
   }
 
+  // ---------- 幾何圖形渲染器 (geometry_svg) & L 形分割／填補視圖 (polygon_slicer) ----------
+  function setupGeometrySvgArena(visual, isSlicer) {
+    document.getElementById("geometrySvgArena").classList.remove("hidden");
+    document.getElementById("polygonSlicerControls").classList.toggle("hidden", !isSlicer);
+    renderGeometrySvg(visual);
+  }
+
+  function setPolygonSliceMode(mode) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.visual) return;
+    playTone("pop");
+    currentSession.polygonSliceMode = mode;
+    if ((mode === "split" || mode === "fill") && !currentSession.polygonSlicerSolved) {
+      currentSession.polygonSlicerSolved = true;
+      document.getElementById("cannonLockHint").classList.add("hidden");
+      unlockCannons();
+      showToast("✂️ 視圖已切換！睇清楚各部分尺寸再發射答案！");
+    }
+    renderGeometrySvg(q.visual);
+  }
+
+  function renderGeometrySvg(v) {
+    const wrap = document.getElementById("geometrySvgWrap");
+    const noteEl = document.getElementById("geometrySvgNote");
+    const mode = currentSession.polygonSliceMode || "original";
+    let svgContent = "";
+    let noteText = "💡 認準帶「直角符號」的紅色垂直虛線，先至係真正嘅「高」！";
+
+    if (v.shape === "parallelogram") {
+      svgContent = `
+        <svg viewBox="0 0 320 165" class="w-full max-w-sm h-auto">
+          <polygon points="85,28 275,28 235,128 45,128" fill="#FDE68A" stroke="#D97706" stroke-width="3"/>
+          <line x1="85" y1="28" x2="85" y2="128" stroke="#DC2626" stroke-width="2.8" stroke-dasharray="5,3"/>
+          <rect x="85" y="116" width="12" height="12" fill="none" stroke="#DC2626" stroke-width="2"/>
+          <text x="93" y="82" font-size="13" font-weight="900" fill="#DC2626">${escapeHtml(v.heightText || "")}</text>
+          <text x="145" y="150" text-anchor="middle" font-size="14" font-weight="900" fill="#92400E">${escapeHtml(v.baseText || "")}</text>
+          ${v.slantText ? `<text x="266" y="82" font-size="12" font-weight="800" fill="#64748B">${escapeHtml(v.slantText)}</text>` : ""}
+          ${v.areaText ? `<text x="180" y="82" text-anchor="middle" font-size="14" font-weight="900" fill="#0F172A">${escapeHtml(v.areaText)}</text>` : ""}
+        </svg>
+      `;
+    } else if (v.shape === "triangle") {
+      svgContent = `
+        <svg viewBox="0 0 300 165" class="w-full max-w-sm h-auto">
+          <polygon points="50,128 150,24 250,128" fill="#BAE6FD" stroke="#0284C7" stroke-width="3"/>
+          <line x1="150" y1="24" x2="150" y2="128" stroke="#DC2626" stroke-width="2.8" stroke-dasharray="5,3"/>
+          <rect x="150" y="116" width="12" height="12" fill="none" stroke="#DC2626" stroke-width="2"/>
+          <text x="158" y="80" font-size="13" font-weight="900" fill="#DC2626">${escapeHtml(v.heightText || "")}</text>
+          <text x="150" y="150" text-anchor="middle" font-size="14" font-weight="900" fill="#0369A1">${escapeHtml(v.baseText || "")}</text>
+          ${v.areaText ? `<text x="108" y="102" text-anchor="middle" font-size="12" font-weight="900" fill="#0F172A">${escapeHtml(v.areaText)}</text>` : ""}
+        </svg>
+      `;
+    } else if (v.shape === "obtuse_triangle") {
+      svgContent = `
+        <svg viewBox="0 0 340 165" class="w-full max-w-sm h-auto">
+          <line x1="170" y1="128" x2="290" y2="128" stroke="#64748B" stroke-width="2" stroke-dasharray="5,4"/>
+          <polygon points="55,128 175,128 280,26" fill="#DDD6FE" stroke="#6D28D9" stroke-width="3"/>
+          <line x1="280" y1="26" x2="280" y2="128" stroke="#DC2626" stroke-width="2.8" stroke-dasharray="5,3"/>
+          <rect x="268" y="116" width="12" height="12" fill="none" stroke="#DC2626" stroke-width="2"/>
+          <text x="286" y="82" font-size="13" font-weight="900" fill="#DC2626">${escapeHtml(v.heightText || "")}</text>
+          <text x="115" y="150" text-anchor="middle" font-size="14" font-weight="900" fill="#5B21B6">${escapeHtml(v.baseText || "")}</text>
+          <text x="152" y="68" text-anchor="middle" font-size="12" font-weight="800" fill="#64748B">${escapeHtml(v.slantText || "")}</text>
+        </svg>
+      `;
+    } else if (v.shape === "trapezoid" || v.shape === "right_trapezoid") {
+      const isRight = v.shape === "right_trapezoid";
+      const pts = isRight ? "75,30 205,30 265,128 75,128" : "90,30 210,30 265,128 45,128";
+      const hx = isRight ? 75 : 105;
+      svgContent = `
+        <svg viewBox="0 0 320 170" class="w-full max-w-sm h-auto">
+          <polygon points="${pts}" fill="#FED7AA" stroke="#EA580C" stroke-width="3"/>
+          <line x1="${hx}" y1="30" x2="${hx}" y2="128" stroke="#DC2626" stroke-width="2.8" stroke-dasharray="5,3"/>
+          <rect x="${hx}" y="116" width="12" height="12" fill="none" stroke="#DC2626" stroke-width="2"/>
+          <text x="150" y="20" text-anchor="middle" font-size="13" font-weight="900" fill="#9A3412">${escapeHtml(v.topText || "")}</text>
+          <text x="155" y="152" text-anchor="middle" font-size="13" font-weight="900" fill="#9A3412">${escapeHtml(v.bottomText || "")}</text>
+          <text x="${hx + 8}" y="82" font-size="13" font-weight="900" fill="#DC2626">${escapeHtml(v.heightText || "")}</text>
+          ${v.slantText ? `<text x="246" y="76" font-size="12" font-weight="800" fill="#64748B">${escapeHtml(v.slantText)}</text>` : ""}
+          ${v.areaText ? `<text x="175" y="88" text-anchor="middle" font-size="13" font-weight="900" fill="#0F172A">${escapeHtml(v.areaText)}</text>` : ""}
+        </svg>
+      `;
+    } else if (v.shape === "l_shape") {
+      const topW = (v.outerW || 12) - (v.cutW || 7);
+      const botH = (v.outerH || 10) - (v.cutH || 6);
+      if (mode === "split") {
+        noteText = `✂️ 分割視圖：上方長方形（${topW} × ${v.cutH}）＋ 下方長方形（${v.outerW} × ${botH}）！`;
+        svgContent = `
+          <svg viewBox="0 0 320 185" class="w-full max-w-sm h-auto">
+            <rect x="65" y="25" width="75" height="72" fill="#BAE6FD" stroke="#0284C7" stroke-width="3"/>
+            <text x="102" y="65" text-anchor="middle" font-size="13" font-weight="900" fill="#0369A1">${topW} × ${v.cutH}</text>
+            <rect x="65" y="97" width="180" height="48" fill="#FDE68A" stroke="#D97706" stroke-width="3"/>
+            <text x="155" y="126" text-anchor="middle" font-size="13" font-weight="900" fill="#92400E">${v.outerW} × ${botH}</text>
+            <line x1="65" y1="97" x2="245" y2="97" stroke="#DC2626" stroke-width="3" stroke-dasharray="6,3"/>
+            <text x="102" y="18" text-anchor="middle" font-size="12" font-weight="900" fill="#0369A1">12 - 7 = ${topW} cm</text>
+            <text x="155" y="166" text-anchor="middle" font-size="13" font-weight="900" fill="#1E293B">底 ${v.outerW} cm</text>
+            <text x="38" y="88" text-anchor="middle" font-size="12" font-weight="900" fill="#1E293B">總高 ${v.outerH}cm</text>
+          </svg>
+        `;
+      } else if (mode === "fill") {
+        noteText = `🧩 填補視圖：完整大長方形（${v.outerW} × ${v.outerH}）－ 右上角缺口（${v.cutW} × ${v.cutH}）！`;
+        svgContent = `
+          <svg viewBox="0 0 320 185" class="w-full max-w-sm h-auto">
+            <rect x="65" y="25" width="180" height="120" fill="#DDD6FE" stroke="#6D28D9" stroke-width="3"/>
+            <rect x="140" y="25" width="105" height="72" fill="#FFF1F2" stroke="#EF4444" stroke-width="2.5" stroke-dasharray="6,4"/>
+            <text x="192" y="65" text-anchor="middle" font-size="13" font-weight="900" fill="#DC2626">缺口 ${v.cutW} × ${v.cutH}</text>
+            <text x="102" y="90" text-anchor="middle" font-size="12" font-weight="900" fill="#4C1D95">大框 ${v.outerW}×${v.outerH}</text>
+            <text x="155" y="166" text-anchor="middle" font-size="13" font-weight="900" fill="#1E293B">總底 ${v.outerW} cm</text>
+            <text x="38" y="88" text-anchor="middle" font-size="12" font-weight="900" fill="#1E293B">總高 ${v.outerH}cm</text>
+          </svg>
+        `;
+      } else {
+        noteText = "💡 提示：切換上方「✂️ 分割視圖」或「🧩 填補視圖」，即刻睇清計算方法！";
+        svgContent = `
+          <svg viewBox="0 0 320 185" class="w-full max-w-sm h-auto">
+            <path d="M65,25 L140,25 L140,97 L245,97 L245,145 L65,145 Z" fill="#FDE68A" stroke="#D97706" stroke-width="3"/>
+            <line x1="140" y1="25" x2="245" y2="25" stroke="#94A3B8" stroke-width="2" stroke-dasharray="4,4"/>
+            <line x1="245" y1="25" x2="245" y2="97" stroke="#94A3B8" stroke-width="2" stroke-dasharray="4,4"/>
+            <text x="192" y="20" text-anchor="middle" font-size="12" font-weight="900" fill="#DC2626">缺口寬 ${v.cutW} cm</text>
+            <text x="275" y="65" text-anchor="middle" font-size="12" font-weight="900" fill="#DC2626">缺口高 ${v.cutH} cm</text>
+            <text x="36" y="88" text-anchor="middle" font-size="12" font-weight="900" fill="#1E293B">總高 ${v.outerH}cm</text>
+            <text x="155" y="166" text-anchor="middle" font-size="13" font-weight="900" fill="#1E293B">總底 ${v.outerW} cm</text>
+          </svg>
+        `;
+      }
+    } else if (v.shape === "rect_minus_tri") {
+      noteText = "💡 大長方形減去中間三角形水池（記得三角形面積要 ÷ 2）！";
+      svgContent = `
+        <svg viewBox="0 0 320 175" class="w-full max-w-sm h-auto">
+          <rect x="55" y="24" width="210" height="120" rx="6" fill="#BBF7D0" stroke="#15803D" stroke-width="3"/>
+          <polygon points="115,118 205,118 160,54" fill="#E0F2FE" stroke="#0284C7" stroke-width="2.5"/>
+          <line x1="160" y1="54" x2="160" y2="118" stroke="#DC2626" stroke-width="2" stroke-dasharray="4,3"/>
+          <text x="160" y="16" text-anchor="middle" font-size="13" font-weight="900" fill="#166534">長 ${v.rectW} m</text>
+          <text x="28" y="88" text-anchor="middle" font-size="13" font-weight="900" fill="#166534">闊 ${v.rectH}m</text>
+          <text x="160" y="135" text-anchor="middle" font-size="12" font-weight="900" fill="#0369A1">底 ${v.triBase} m</text>
+          <text x="166" y="92" font-size="11" font-weight="900" fill="#DC2626">高 ${v.triHeight} m</text>
+        </svg>
+      `;
+    }
+
+    wrap.innerHTML = svgContent;
+    noteEl.textContent = noteText;
+  }
+
   // ---------- 能量炮選項渲染與解鎖 ----------
   function renderCannonOptions(q, locked) {
     const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
@@ -2540,6 +2696,7 @@
   window.toggleLcmLockPanel = toggleLcmLockPanel;
   window.pickHelperLcm = pickHelperLcm;
   window.toggleBorrowPizzaPanel = toggleBorrowPizzaPanel;
+  window.setPolygonSliceMode = setPolygonSliceMode;
   window.revealNextHint = revealNextHint;
   window.useFiftyFifty = useFiftyFifty;
   window.useShieldItem = useShieldItem;
