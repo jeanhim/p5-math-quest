@@ -37,9 +37,9 @@
       semesterLabel: "上學期 A 冊",
       unitTitle: "單元二（5N2）：分數加減",
       subtitle: "第3–6課｜異分母加減混合",
-      icon: "🧪",
-      status: "locked",
-      file: "topic_02_fraction_add_sub.json",
+      icon: "🍕",
+      status: "unlocked",
+      file: "topic_05_fraction_addsub.json",
       topicId: "p5_fraction_add_sub"
     },
     {
@@ -219,7 +219,11 @@
       barBuilderSolved: false,
       // 多位數分級雷達與觀察位高亮狀態
       radarSplitOn: false,
-      radarHighlightOn: false
+      radarHighlightOn: false,
+      // 分數加減輔助：通分母配對鎖與借位切餅動畫
+      helperLcmOpen: false,
+      helperLcmSolved: false,
+      helperBorrowOpen: false
     };
   }
 
@@ -860,6 +864,9 @@
     currentSession.barBuilderSolved = false;
     currentSession.radarSplitOn = false;
     currentSession.radarHighlightOn = false;
+    currentSession.helperLcmOpen = false;
+    currentSession.helperLcmSolved = false;
+    currentSession.helperBorrowOpen = false;
 
     // 頂部標籤與難度等級
     document.getElementById("quizLevelBadge").textContent =
@@ -903,6 +910,7 @@
     document.getElementById("barChartVisualArena").classList.add("hidden");
     document.getElementById("barBuilderArena").classList.add("hidden");
     document.getElementById("digitRadarArena").classList.add("hidden");
+    document.getElementById("fractionHelperArena").classList.add("hidden");
     const lockHint = document.getElementById("cannonLockHint");
     lockHint.classList.add("hidden");
 
@@ -912,6 +920,10 @@
 
     if (q.radarConfig) {
       setupDigitRadarArena(q.radarConfig);
+    }
+
+    if (q.fractionHelper) {
+      setupFractionHelperArena(q.fractionHelper);
     }
 
     let lockCannons = false;
@@ -1882,6 +1894,136 @@
     }
   }
 
+  // ---------- 輔助互動 H：通分母配對鎖 & 向整數借 1 切餅動畫 (fractionHelper) ----------
+  function setupFractionHelperArena(helper) {
+    document.getElementById("fractionHelperArena").classList.remove("hidden");
+    document.getElementById("lcmLockToggleBtn").classList.toggle("hidden", !helper.lcmLock);
+    document.getElementById("borrowPizzaToggleBtn").classList.toggle("hidden", !helper.borrowAnim);
+    renderFractionHelperView(helper);
+  }
+
+  function toggleLcmLockPanel() {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.fractionHelper || !q.fractionHelper.lcmLock) return;
+    playTone("pop");
+    currentSession.helperLcmOpen = !currentSession.helperLcmOpen;
+    renderFractionHelperView(q.fractionHelper);
+  }
+
+  function pickHelperLcm(val) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.fractionHelper || !q.fractionHelper.lcmLock) return;
+    const cfg = q.fractionHelper.lcmLock;
+    if (val === cfg.correctLcm) {
+      playTone("slash");
+      currentSession.helperLcmSolved = true;
+      renderFractionHelperView(q.fractionHelper);
+      showToast(`🔓 通分母配對成功！最小公倍數係 ${val}！`);
+    } else {
+      playTone("wrong");
+      showToast(`🤔 ${val} 未係最啱嘅最小公倍數喎，再試另一個！`);
+    }
+  }
+
+  function toggleBorrowPizzaPanel() {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.fractionHelper || !q.fractionHelper.borrowAnim) return;
+    playTone("pop");
+    currentSession.helperBorrowOpen = !currentSession.helperBorrowOpen;
+    renderFractionHelperView(q.fractionHelper);
+  }
+
+  function buildPizzaSvg(slices, slicedMode) {
+    const cx = 30;
+    const cy = 30;
+    const r = 25;
+    let lines = "";
+    if (slicedMode && slices > 1 && slices <= 20) {
+      for (let i = 0; i < slices; i++) {
+        const angle = (i * 2 * Math.PI) / slices - Math.PI / 2;
+        const x2 = (cx + r * Math.cos(angle)).toFixed(1);
+        const y2 = (cy + r * Math.sin(angle)).toFixed(1);
+        lines += `<line x1="${cx}" y1="${cy}" x2="${x2}" y2="${y2}" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="3,1.5" />`;
+      }
+    }
+    return `
+      <svg width="58" height="58" viewBox="0 0 60 60" class="animate-pop">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="${slicedMode ? "#FEF08A" : "#FBBF24"}" stroke="#B45309" stroke-width="3" />
+        <circle cx="${cx}" cy="${cy}" r="${r - 4}" fill="none" stroke="#F59E0B" stroke-width="1.5" />
+        ${lines}
+      </svg>
+    `;
+  }
+
+  function renderFractionHelperView(helper) {
+    const lcmPanel = document.getElementById("lcmLockPanel");
+    const borrowPanel = document.getElementById("borrowPizzaPanel");
+
+    if (helper.lcmLock && currentSession.helperLcmOpen) {
+      const cfg = helper.lcmLock;
+      lcmPanel.classList.remove("hidden");
+      document.getElementById("lcmLockPrompt").textContent = cfg.prompt || "點選最小公倍數解開通分提示：";
+      const solved = currentSession.helperLcmSolved;
+      document.getElementById("lcmLockChoices").innerHTML = (cfg.choices || [])
+        .map((c) => {
+          const isWin = solved && c === cfg.correctLcm;
+          return `
+            <button type="button" onclick="pickHelperLcm(${c})" ${solved ? "disabled" : ""}
+              class="px-4 py-2 rounded-xl border-2 font-black text-sm sm:text-base btn-3d transition ${
+                isWin
+                  ? "bg-emerald-500 border-emerald-700 text-white"
+                  : solved
+                  ? "bg-slate-100 border-slate-200 text-slate-400 opacity-50"
+                  : "bg-sky-50 hover:bg-sky-100 border-sky-300 text-sky-900"
+              }">
+              最小公倍數 ${c}
+            </button>
+          `;
+        })
+        .join("");
+
+      const expEl = document.getElementById("lcmLockExpansion");
+      if (solved) {
+        expEl.classList.remove("hidden");
+        expEl.innerHTML = `🔓 ${formatMathHTML(cfg.expansionText)}`;
+      } else {
+        expEl.classList.add("hidden");
+      }
+    } else {
+      lcmPanel.classList.add("hidden");
+    }
+
+    if (helper.borrowAnim && currentSession.helperBorrowOpen) {
+      const b = helper.borrowAnim;
+      borrowPanel.classList.remove("hidden");
+      const beforeHtml =
+        b.beforeNum > 0
+          ? buildFracHtml(b.beforeNum, b.den, b.beforeWhole)
+          : `<span class="text-2xl font-black">${b.beforeWhole}</span>`;
+      const afterHtml = buildFracHtml(b.afterNum, b.den, b.afterWhole);
+
+      let wholePizzas = "";
+      const displayWholes = Math.min(b.afterWhole, 4);
+      for (let i = 0; i < displayWholes; i++) {
+        wholePizzas += buildPizzaSvg(1, false);
+      }
+      const slicedPizza = buildPizzaSvg(b.den, true);
+
+      document.getElementById("borrowPizzaVisual").innerHTML = `
+        <div class="flex flex-wrap items-center justify-center gap-2.5 text-lg sm:text-xl font-black text-slate-900">
+          <div class="px-3 py-1.5 rounded-xl bg-slate-100">${beforeHtml}</div>
+          <span class="text-amber-600">➔ 借 1 切開 ${b.den} 份 ➔</span>
+          <div class="flex items-center gap-1">${wholePizzas}${slicedPizza}</div>
+          <span class="text-amber-600">＝</span>
+          <div class="px-3 py-1.5 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950">${afterHtml}</div>
+        </div>
+      `;
+      document.getElementById("borrowPizzaSummary").innerHTML = formatMathHTML(b.summary || "");
+    } else {
+      borrowPanel.classList.add("hidden");
+    }
+  }
+
   // ---------- 能量炮選項渲染與解鎖 ----------
   function renderCannonOptions(q, locked) {
     const shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
@@ -2395,6 +2537,9 @@
   window.verifyBarBuilder = verifyBarBuilder;
   window.toggleDigitRadarSplit = toggleDigitRadarSplit;
   window.toggleDigitRadarHighlight = toggleDigitRadarHighlight;
+  window.toggleLcmLockPanel = toggleLcmLockPanel;
+  window.pickHelperLcm = pickHelperLcm;
+  window.toggleBorrowPizzaPanel = toggleBorrowPizzaPanel;
   window.revealNextHint = revealNextHint;
   window.useFiftyFifty = useFiftyFifty;
   window.useShieldItem = useShieldItem;

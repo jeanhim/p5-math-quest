@@ -432,6 +432,35 @@
           </p>
         </div>
 
+        <!-- ========== 互動輔助區 H：分數通分母配對鎖 & 向整數借 1 切餅動畫 (fractionHelper) ========== -->
+        <div id="fractionHelperArena" class="hidden mt-5 bg-gradient-to-br from-rose-50 via-amber-50 to-sky-50 rounded-2xl p-4 sm:p-5 border-2 border-rose-200 space-y-3.5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" id="lcmLockToggleBtn" onclick="toggleLcmLockPanel()"
+              class="hidden px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black text-xs sm:text-sm btn-3d flex items-center gap-1.5">
+              <span>🔐</span>
+              <span>通分母配對鎖</span>
+            </button>
+            <button type="button" id="borrowPizzaToggleBtn" onclick="toggleBorrowPizzaPanel()"
+              class="hidden px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs sm:text-sm btn-3d flex items-center gap-1.5">
+              <span>🍕</span>
+              <span>向整數借 1 切餅動畫</span>
+            </button>
+          </div>
+
+          <!-- 通分母配對鎖展開區 -->
+          <div id="lcmLockPanel" class="hidden bg-white rounded-2xl p-4 border-2 border-sky-200 space-y-3 animate-pop">
+            <p id="lcmLockPrompt" class="text-xs sm:text-sm font-black text-sky-900"></p>
+            <div id="lcmLockChoices" class="flex flex-wrap items-center gap-2.5"></div>
+            <div id="lcmLockExpansion" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-sm sm:text-base font-black"></div>
+          </div>
+
+          <!-- 向整數借 1 切餅動畫展開區 -->
+          <div id="borrowPizzaPanel" class="hidden bg-white rounded-2xl p-4 border-2 border-amber-300 space-y-3 animate-pop">
+            <div id="borrowPizzaVisual" class="flex flex-wrap items-center justify-center gap-3"></div>
+            <p id="borrowPizzaSummary" class="text-center text-xs sm:text-sm font-black text-amber-900"></p>
+          </div>
+        </div>
+
         <!-- ========== 能量炮作答區 (四選一攻擊炮台) ========== -->
         <div id="cannonSection" class="mt-6">
           <div class="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-2.5 flex flex-wrap items-center justify-between gap-2">
