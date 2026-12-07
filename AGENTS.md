@@ -50,5 +50,10 @@
 - **報告格式：** 若線上網址 `https://p5mathquest.netlify.app/` 出現 Console 報錯、資源載入失敗（404）或關卡無法操作，`BUG_REPORT.md` 會記錄 `STATUS: FAILED`、發生時間、重現步驟及具體錯誤訊息。
 - **自動修復原則：** 每當使用者要求「檢查錯誤報告」或發現 `BUG_REPORT.md` 狀態為 `FAILED` 時，主開發 Agent 必須優先根據報告內容定位並修復程式碼，確認無誤後執行 `git push` 同步至 Netlify，最後將 `BUG_REPORT.md` 更新為 `STATUS: RESOLVED`。
 
+## 6. 學生進度保護與向下相容守則
+- **嚴禁重置進度：** 所有更新必須向下相容現有 `localStorage` 鍵名（`p5_math_quest_rpg_v3`）與資料結構，嚴禁在初始化或改版時重置學生的星數、金幣與錯題紀錄。
+- **固定識別碼原則：** 已啟用的 `topicId` 與題目 `id` 不得隨意更改，確保跨版本及跨裝置「進度備份碼（`P5MQ-...`）」可永久準確還原。
+
+
 
 

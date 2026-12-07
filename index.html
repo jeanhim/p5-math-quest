@@ -42,8 +42,15 @@
         <!-- 總星數顯示 -->
         <div class="bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-xl flex items-center gap-1 shadow-xs">
           <span class="text-base">⭐</span>
-          <span id="headerStars" class="font-black text-indigo-700 text-xs sm:text-sm">0 / 9</span>
+          <span id="headerStars" class="font-black text-indigo-700 text-xs sm:text-sm">0 / 12</span>
         </div>
+
+        <!-- 進度備份 / 還原按鈕 -->
+        <button type="button" id="savePortalBtn" onclick="openSavePortalModal()" title="跨裝置備份或還原進度"
+          class="px-2.5 sm:px-3 py-2 rounded-2xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 font-black text-xs sm:text-sm flex items-center gap-1 shadow-xs transition">
+          <span>💾</span>
+          <span class="hidden sm:inline">進度備份／還原</span>
+        </button>
 
         <!-- 音效開關 -->
         <button type="button" id="soundToggleBtn" onclick="toggleSound()" title="開關遊戲音效"
@@ -607,6 +614,69 @@
             ✅ 套用 JSON 並更新
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 3：進度傳送門（跨裝置備份／還原） ==================== -->
+  <div id="savePortalModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl border-4 border-emerald-300 relative my-auto animate-pop space-y-5">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-emerald-100">
+        <div class="flex items-center gap-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-2xl shrink-0">
+            🌀
+          </div>
+          <div>
+            <h3 class="text-lg sm:text-xl font-black text-slate-900">進度傳送門（跨裝置備份／還原）</h3>
+            <p class="text-xs font-bold text-slate-500">換 iPad 或電腦前先複製「專屬進度碼」，貼上即可無痛轉移紀錄！</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeSavePortalModal()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 font-black text-slate-600 shrink-0">✕</button>
+      </div>
+
+      <!-- 📤 匯出進度（備份） -->
+      <div class="bg-emerald-50/70 rounded-2xl p-4 border-2 border-emerald-200 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="font-black text-emerald-950 text-sm sm:text-base">📤 匯出進度（備份到新裝置）</h4>
+          <span id="saveExportSummary" class="text-xs font-black text-emerald-700 bg-white px-2.5 py-1 rounded-full border border-emerald-200">
+            ⭐ 0 星 · 🪙 0
+          </span>
+        </div>
+        <textarea id="saveCodeExportArea" readonly rows="3"
+          class="w-full font-mono text-xs bg-white text-slate-700 p-3 rounded-xl border border-emerald-200 focus:outline-none resize-none select-all"></textarea>
+        <button type="button" id="copySaveCodeBtn" onclick="copySaveCode()"
+          class="w-full py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm sm:text-base btn-3d transition">
+          📋 一鍵複製進度碼
+        </button>
+      </div>
+
+      <!-- 📥 匯入進度（還原） -->
+      <div class="bg-amber-50/60 rounded-2xl p-4 border-2 border-amber-200 space-y-3">
+        <h4 class="font-black text-amber-950 text-sm sm:text-base">📥 匯入進度（貼上 P5MQ- 進度碼還原）</h4>
+        <textarea id="saveCodeImportArea" rows="3" placeholder="請貼上以 P5MQ- 開頭嘅專屬進度碼..."
+          class="w-full font-mono text-xs bg-white text-slate-800 p-3 rounded-xl border border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"></textarea>
+
+        <div id="saveImportError" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-700 text-xs sm:text-sm font-black"></div>
+
+        <!-- 驗證成功後顯示確認欄 -->
+        <div id="saveRestoreConfirmBox" class="hidden p-3.5 rounded-2xl bg-white border-2 border-emerald-400 space-y-2.5 animate-pop">
+          <p id="saveRestoreConfirmText" class="text-xs sm:text-sm font-black text-slate-800"></p>
+          <div class="flex items-center gap-2">
+            <button type="button" id="confirmRestoreBtn" onclick="confirmRestoreSaveCode()"
+              class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm btn-3d">
+              ✅ 確定還原並更新
+            </button>
+            <button type="button" onclick="cancelRestoreSaveCode()"
+              class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm">
+              取消
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="saveRestoreBtn" onclick="requestRestoreSaveCode()"
+          class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-sm sm:text-base btn-3d">
+          ✨ 立即還原進度
+        </button>
       </div>
     </div>
   </div>

@@ -255,13 +255,19 @@
   // =========================================================================
   // 2. LocalStorage 學生進度存取
   // =========================================================================
+  let pendingRestoreData = null;
+
   function loadProgress() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      let raw = localStorage.getItem(STORAGE_KEY);
+      // 向下相容舊版 v2 紀錄：若 v3 尚未建立則無痛遷移，嚴禁重置學生進度
+      if (!raw) {
+        raw = localStorage.getItem("p5_math_quest_rpg_v2");
+      }
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
-          userSave.stars = parsed.stars || {};
+          userSave.stars = parsed.stars && typeof parsed.stars === "object" ? parsed.stars : {};
           userSave.mistakes = Array.isArray(parsed.mistakes) ? parsed.mistakes : [];
           userSave.coins = Number(parsed.coins) || 0;
         }
@@ -2229,6 +2235,143 @@
     }, 2600);
   }
 
+  // =========================================================================
+  // 13. 進度傳送門：跨裝置備份碼匯出與還原 (P5MQ- Base64)
+  // =========================================================================
+  function generateSaveCode() {
+    const payload = {
+      v: 3,
+      stars: userSave.stars || {},
+      coins: Number(userSave.coins) || 0,
+      mistakes: Array.isArray(userSave.mistakes) ? userSave.mistakes : [],
+      items: {
+        fiftyFiftyPerRun: 2,
+        shieldsPerRun: 1
+      },
+      exportedAt: new Date().toISOString()
+    };
+    return "P5MQ-" + btoa(encodeURIComponent(JSON.stringify(payload)));
+  }
+
+  function openSavePortalModal() {
+    pendingRestoreData = null;
+    const totalStars = Object.values(userSave.stars || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
+    document.getElementById("saveExportSummary").textContent = `⭐ ${totalStars} 星 · 🪙 ${userSave.coins}`;
+    document.getElementById("saveCodeExportArea").value = generateSaveCode();
+
+    const copyBtn = document.getElementById("copySaveCodeBtn");
+    copyBtn.textContent = "📋 一鍵複製進度碼";
+    copyBtn.className =
+      "w-full py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm sm:text-base btn-3d transition";
+
+    document.getElementById("saveCodeImportArea").value = "";
+    document.getElementById("saveImportError").classList.add("hidden");
+    document.getElementById("saveImportError").textContent = "";
+    document.getElementById("saveRestoreConfirmBox").classList.add("hidden");
+    document.getElementById("savePortalModal").classList.remove("hidden");
+  }
+
+  function closeSavePortalModal() {
+    pendingRestoreData = null;
+    document.getElementById("savePortalModal").classList.add("hidden");
+  }
+
+  async function copySaveCode() {
+    const textarea = document.getElementById("saveCodeExportArea");
+    const code = textarea.value;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(code);
+      } else {
+        textarea.select();
+        document.execCommand("copy");
+      }
+    } catch (_) {
+      textarea.select();
+      try { document.execCommand("copy"); } catch (__) {}
+    }
+
+    playTone("pop");
+    const copyBtn = document.getElementById("copySaveCodeBtn");
+    copyBtn.textContent = "✅ 已複製！快貼到筆記或訊息保存吧！";
+    copyBtn.className =
+      "w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm sm:text-base btn-3d transition";
+  }
+
+  function requestRestoreSaveCode() {
+    const rawInput = (document.getElementById("saveCodeImportArea").value || "").trim();
+    const errEl = document.getElementById("saveImportError");
+    const confirmBox = document.getElementById("saveRestoreConfirmBox");
+
+    errEl.classList.add("hidden");
+    confirmBox.classList.add("hidden");
+    pendingRestoreData = null;
+
+    const invalidMsg = "⚠️ 進度碼唔完整或格式不正確，請重新複製整串 P5MQ- 開頭嘅文字再試！";
+
+    if (!rawInput.startsWith("P5MQ-") || rawInput.length <= 5) {
+      playTone("wrong");
+      errEl.textContent = invalidMsg;
+      errEl.classList.remove("hidden");
+      return;
+    }
+
+    try {
+      const encodedPart = rawInput.slice(5);
+      const jsonStr = decodeURIComponent(atob(encodedPart));
+      const parsed = JSON.parse(jsonStr);
+
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        !parsed.stars ||
+        typeof parsed.stars !== "object" ||
+        Array.isArray(parsed.stars) ||
+        typeof parsed.coins !== "number" ||
+        !Number.isFinite(parsed.coins)
+      ) {
+        throw new Error("Invalid save payload");
+      }
+
+      const normalized = {
+        stars: parsed.stars,
+        coins: Math.max(0, Math.floor(parsed.coins)),
+        mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : []
+      };
+
+      const decodedStars = Object.values(normalized.stars).reduce((sum, n) => sum + (Number(n) || 0), 0);
+      pendingRestoreData = normalized;
+      document.getElementById("saveRestoreConfirmText").textContent =
+        `🔍 驗證成功！這份進度碼包含：⭐ 總星數 ${decodedStars} 粒、🪙 金幣 ${normalized.coins} 個（錯題 ${normalized.mistakes.length} 題）。確定要還原嗎？`;
+      confirmBox.classList.remove("hidden");
+      playTone("pop");
+    } catch (_) {
+      playTone("wrong");
+      errEl.textContent = invalidMsg;
+      errEl.classList.remove("hidden");
+    }
+  }
+
+  function confirmRestoreSaveCode() {
+    if (!pendingRestoreData) return;
+    userSave = {
+      stars: pendingRestoreData.stars,
+      coins: pendingRestoreData.coins,
+      mistakes: pendingRestoreData.mistakes
+    };
+    saveProgress();
+    pendingRestoreData = null;
+    closeSavePortalModal();
+    goHome();
+    playTone("win");
+    showToast(`🎉 進度已成功還原！歡迎返嚟，勇者（🪙 ${userSave.coins} 金幣）！`);
+  }
+
+  function cancelRestoreSaveCode() {
+    pendingRestoreData = null;
+    document.getElementById("saveRestoreConfirmBox").classList.add("hidden");
+  }
+
   // 匯出全域 API 供 HTML onclick 呼叫
   window.setSemesterTab = setSemesterTab;
   window.goHome = goHome;
@@ -2263,6 +2406,12 @@
   window.handleJsonFileUpload = handleJsonFileUpload;
   window.resetDefaultJson = resetDefaultJson;
   window.resetStudentProgress = resetStudentProgress;
+  window.openSavePortalModal = openSavePortalModal;
+  window.closeSavePortalModal = closeSavePortalModal;
+  window.copySaveCode = copySaveCode;
+  window.requestRestoreSaveCode = requestRestoreSaveCode;
+  window.confirmRestoreSaveCode = confirmRestoreSaveCode;
+  window.cancelRestoreSaveCode = cancelRestoreSaveCode;
 
   // 啟動初始化
   window.addEventListener("DOMContentLoaded", async () => {
