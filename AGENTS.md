@@ -54,6 +54,17 @@
 - **嚴禁重置進度：** 所有更新必須向下相容現有 `localStorage` 鍵名（`p5_math_quest_rpg_v3`）與資料結構，嚴禁在初始化或改版時重置學生的星數、金幣與錯題紀錄。
 - **固定識別碼原則：** 已啟用的 `topicId` 與題目 `id` 不得隨意更改，確保跨版本及跨裝置「進度備份碼（`P5MQ-...`）」可永久準確還原。
 
+## 7. 雙設計師分工與檔案擁有權規範
+為確保香港小五數學教學準確度與 iPad／桌面遊戲互動品質，新單元開發採取以下雙角色分工：
+- **數學內容設計師（Math Content Designer）：**
+  - **負責檔案：** `data/topic_XX_*.json`、`data/manifest.json`。
+  - **職責：** 依香港小五課程標準編寫題目（Level 1 熱身、Level 2 核心、Level 3 挑戰）、使用地道香港繁體中文、遵守 `docs/CARTRIDGE_SCHEMA.md` 分數與互動欄位合約、確保 `answer` 與 `commonMistake` 必存在於 `options` 內，並完成獨立數學驗算。
+- **遊戲介面設計師（Game UI Designer）：**
+  - **負責檔案：** `index.html`、`assets/style.css`、`assets/engine.js`。
+  - **職責：** 實作各類 `mechanic` 與 `visual` SVG 互動元件、維持直式分數排版與 iPad 觸控熱區尺寸、更新路線圖解鎖與怪獸戰鬥動畫，並嚴格保護 `localStorage` 存檔結構與既有卡帶向下相容。
+- **協作原則：** 任何新課題若需引入新互動機制，須先於 `docs/CARTRIDGE_SCHEMA.md` 鎖定 JSON 欄位合約，再平行交付實作並以 Playwright iPad E2E 驗收。
+
+
 
 
 

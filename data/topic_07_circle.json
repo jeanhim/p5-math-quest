@@ -1,0 +1,300 @@
+{
+  "topicId": "p5_circle",
+  "topicTitle": "圓形魔法圓規陣",
+  "unitName": "下學期 A 冊 · 單元一（5S1）",
+  "icon": "⭕",
+  "themeColor": "sky",
+  "description": "認識圓心、半徑與直徑，親手操作圓形部件識別器與互動圓規畫圓台！",
+  "cheatSheetImage": "images/cheat_sheet_07_circle.png",
+  "cheatSheetTitle": "圓的認識與畫圓 · 小五速成秘笈",
+  "cheatSheetCards": [
+    {
+      "badge": "口訣 1",
+      "color": "sky",
+      "title": "認清圓心 O、半徑同直徑！",
+      "body": "半徑係由圓心連去圓周嘅線段；直徑必須「經過圓心」而且兩端都在圓周上！無經過圓心嘅線段只係弦，唔係直徑！",
+      "example": "圓心 O ➔ 圓周 ＝ 半徑 ｜ 兩端在圓周且過 O ＝ 直徑"
+    },
+    {
+      "badge": "口訣 2",
+      "color": "amber",
+      "title": "直徑永遠係半徑嘅 2 倍！（d = 2r）",
+      "body": "同一個圓內所有半徑都相等；直徑 ＝ 半徑 × 2，半徑 ＝ 直徑 ÷ 2。",
+      "example": "半徑 6 cm ➔ 直徑 12 cm ｜ 直徑 18 cm ➔ 半徑 9 cm"
+    },
+    {
+      "badge": "口訣 3",
+      "color": "pink",
+      "title": "圓規畫圓兩腳張開「半徑」！",
+      "body": "圓規針尖固定喺圓心，兩腳張開嘅距離就係圓嘅「半徑」。題目要求畫「直徑 d」嘅圓時，圓規要開 d ÷ 2！",
+      "example": "畫直徑 10 cm 的圓 ➔ 圓規兩腳張開 5 cm"
+    }
+  ],
+  "locked": false,
+  "questions": [
+    {
+      "id": "c_01",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "circle_parts",
+      "monster": {
+        "type": "slime",
+        "name": "圓心迷路史萊姆",
+        "taunt": "「半徑一定要由圓心 O 連到圓周呀！點啱嗰條線先可解鎖炮台！」"
+      },
+      "circlePartsConfig": {
+        "instruction": "請點擊圖中代表「半徑」的線段（由圓心 O 連至圓周）！",
+        "targetId": "r1",
+        "showCenter": true,
+        "segments": [
+          { "id": "r1", "label": "OA", "x1": 150, "y1": 100, "x2": 225, "y2": 100, "role": "radius", "wrongHint": "" },
+          { "id": "c1", "label": "BC", "x1": 90, "y1": 55, "x2": 210, "y2": 55, "role": "chord", "wrongHint": "BC 兩端在圓周上，但沒有經過圓心 O，它只是弦，不是半徑！" },
+          { "id": "s1", "label": "OD", "x1": 150, "y1": 100, "x2": 115, "y2": 65, "role": "incomplete", "wrongHint": "OD 雖然由圓心 O 出發，但未去到圓周就停低咗，唔係半徑！" },
+          { "id": "c2", "label": "EF", "x1": 90, "y1": 145, "x2": 210, "y2": 145, "role": "chord", "wrongHint": "EF 沒有由圓心 O 出發，只是圓內的一條弦！" }
+        ]
+      },
+      "question": "觀察上方圓形（O 是圓心），哪一條線段是這個圓的「半徑」？先在圖上點擊該線段，再發射答案！",
+      "options": ["OA", "BC", "OD", "EF"],
+      "answer": "OA",
+      "commonMistake": "BC",
+      "mistakeFeedback": "BC 兩端都在圓周上，但無經過圓心 O，佢只係弦！半徑必須由「圓心 O」連到「圓周」，所以係 OA！",
+      "hintSteps": [
+        "步驟 1：半徑必須滿足兩個條件：一端在圓心 O，另一端剛好在圓周上。",
+        "步驟 2：只有線段 OA 由圓心 O 連至圓周，所以 OA 是半徑。"
+      ]
+    },
+    {
+      "id": "c_02",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "circle_parts",
+      "monster": {
+        "type": "slime",
+        "name": "假直徑史萊姆",
+        "taunt": "「呢條長長嘅線段無經過圓心 O 㗎！小心分清邊條先係直徑！」"
+      },
+      "circlePartsConfig": {
+        "instruction": "請點擊圖中代表「直徑」的線段（經過圓心 O 且兩端在圓周上）！",
+        "targetId": "d1",
+        "showCenter": true,
+        "segments": [
+          { "id": "d1", "label": "PQ", "x1": 75, "y1": 100, "x2": 225, "y2": 100, "role": "diameter", "wrongHint": "" },
+          { "id": "c1", "label": "MN", "x1": 85, "y1": 62, "x2": 215, "y2": 62, "role": "chord", "wrongHint": "MN 兩端在圓周上，但無經過圓心 O，只係一條弦，唔係直徑！" },
+          { "id": "r1", "label": "OR", "x1": 150, "y1": 100, "x2": 150, "y2": 25, "role": "radius", "wrongHint": "OR 只係由圓心到圓周，長度只有直徑一半，佢係半徑！" },
+          { "id": "s1", "label": "ST", "x1": 115, "y1": 138, "x2": 185, "y2": 138, "role": "incomplete", "wrongHint": "ST 兩端都未掂到圓周亦無經過圓心，唔係直徑！" }
+        ]
+      },
+      "question": "觀察上方圓形（O 是圓心），哪一條線段是這個圓的「直徑」？先點擊圖中線段再選答案！",
+      "options": ["PQ", "MN", "OR", "ST"],
+      "answer": "PQ",
+      "commonMistake": "MN",
+      "mistakeFeedback": "MN 雖然看似好長，但佢沒有經過圓心 O，所以只係一條「弦」！直徑一定要經過圓心 O 且兩端在圓周上，即 PQ！",
+      "hintSteps": [
+        "步驟 1：直徑一定要同時符合：通過圓心 O、兩端都落在圓周上。",
+        "步驟 2：線段 PQ 穿過圓心 O 且兩端在圓周上，因此 PQ 是直徑。"
+      ]
+    },
+    {
+      "id": "c_03",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "slime",
+        "name": "同圓半徑雙胞怪",
+        "taunt": "「同一個圓入面，唔同方向嘅半徑長度會唔會唔同呢？」"
+      },
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "circle_radii",
+        "radiusA": "OA = 5 cm",
+        "radiusB": "OB = ? cm"
+      },
+      "question": "在同一個圓中（O 是圓心），已知半徑 OA 長 5 cm，另一條半徑 OB 長多少 cm？",
+      "options": ["5 cm", "10 cm", "2.5 cm", "15 cm"],
+      "answer": "5 cm",
+      "commonMistake": "10 cm",
+      "mistakeFeedback": "同一個圓內，無論畫向邊個方向，所有半徑嘅長度都完全相等！所以 OB 一樣係 5 cm（10 cm 係直徑呀）！",
+      "hintSteps": [
+        "步驟 1：圓的特徵是圓周上每一點與圓心的距離都相等。",
+        "步驟 2：OA 與 OB 都是同一圓的半徑，因此 OB = OA = 5 cm。"
+      ]
+    },
+    {
+      "id": "c_04",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "slime",
+        "name": "半徑變直徑史萊姆",
+        "taunt": "「半徑係 6 cm，直徑係乘 2 定除 2 呢？」"
+      },
+      "question": "一個圓的半徑是 6 cm，它的直徑是多少 cm？",
+      "options": ["12 cm", "3 cm", "6 cm", "18 cm"],
+      "answer": "12 cm",
+      "commonMistake": "3 cm",
+      "mistakeFeedback": "直徑比半徑長！同一圓內「直徑 ＝ 半徑 × 2」，所以 6 × 2 = 12 cm（唔好掉轉除以 2 變 3 cm 呀）！",
+      "hintSteps": [
+        "步驟 1：直徑是由兩條半徑拼成的，長度等於半徑的 2 倍。",
+        "步驟 2：直徑 ＝ 6 × 2 ＝ 12（cm）。"
+      ]
+    },
+    {
+      "id": "c_05",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "直徑砍半石巨人",
+        "taunt": "「直徑係 18 cm！睇清楚題目問嘅係『半徑』呀！」"
+      },
+      "question": "一個圓形碟子的直徑是 18 cm，它的半徑是多少 cm？",
+      "options": ["9 cm", "36 cm", "18 cm", "6 cm"],
+      "answer": "9 cm",
+      "commonMistake": "36 cm",
+      "mistakeFeedback": "題目比咗「直徑 18 cm」，要求「半徑」，記得要用直徑「÷ 2」：18 ÷ 2 = 9 cm（36 cm 係乘錯 2 呀）！",
+      "hintSteps": [
+        "步驟 1：半徑是直徑的一半：半徑 ＝ 直徑 ÷ 2。",
+        "步驟 2：18 ÷ 2 = 9（cm）。"
+      ]
+    },
+    {
+      "id": "c_06",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "compass_draw",
+      "monster": {
+        "type": "golem",
+        "name": "魔法圓規石像",
+        "taunt": "「先用圓規開 4 cm 畫個圓，再話我知呢個圓嘅『直徑』有幾長！」"
+      },
+      "compassConfig": {
+        "instruction": "把圓規兩腳張開至 4 cm，點擊「🧭 旋轉畫圓」完成畫圓並解鎖炮台！",
+        "targetRadius": 4,
+        "minRadius": 1,
+        "maxRadius": 8,
+        "initialRadius": 2,
+        "promptSpec": "目標：畫出一個「半徑 4 cm」的圓",
+        "wrongRadiusHint": "題目要求畫「半徑 4 cm」的圓，請將圓規兩腳距離調到 4 cm 再畫圓！"
+      },
+      "question": "用圓規把兩腳張開 4 cm 畫出一個圓，這個圓的「直徑」是多少 cm？",
+      "options": ["8 cm", "4 cm", "2 cm", "16 cm"],
+      "answer": "8 cm",
+      "commonMistake": "4 cm",
+      "mistakeFeedback": "圓規張開 4 cm 畫出嚟嘅係「半徑 4 cm」，題目問「直徑」，所以係 4 × 2 = 8 cm！",
+      "hintSteps": [
+        "步驟 1：圓規兩腳距離 ＝ 圓的半徑 ＝ 4 cm。",
+        "步驟 2：直徑 ＝ 半徑 × 2 ＝ 4 × 2 ＝ 8（cm）。"
+      ]
+    },
+    {
+      "id": "c_07",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "compass_draw",
+      "monster": {
+        "type": "golem",
+        "name": "圓規直徑陷阱像",
+        "taunt": "「我要一個『直徑 10 cm』嘅圓！你把圓規開 10 cm 就中我陷阱啦！」"
+      },
+      "compassConfig": {
+        "instruction": "題目要求畫「直徑 10 cm」的圓！調校圓規兩腳張開距離（半徑），再點擊畫圓！",
+        "targetRadius": 5,
+        "minRadius": 1,
+        "maxRadius": 8,
+        "initialRadius": 3,
+        "promptSpec": "目標：畫出一個「直徑 10 cm」的圓",
+        "wrongRadiusHint": "題目要求直徑 10 cm，圓規兩腳張開的距離是「半徑」（10 ÷ 2 = 5 cm）呀！"
+      },
+      "question": "如果想用圓規畫出一個「直徑是 10 cm」的圓，圓規兩腳之間應張開多少 cm？",
+      "options": ["5 cm", "10 cm", "20 cm", "2.5 cm"],
+      "answer": "5 cm",
+      "commonMistake": "10 cm",
+      "mistakeFeedback": "圓規兩腳距離等於「半徑」！若開 10 cm 會畫出直徑 20 cm 的大圓！畫直徑 10 cm 的圓，圓規只需張開 10 ÷ 2 = 5 cm！",
+      "hintSteps": [
+        "步驟 1：圓規兩腳張開的距離就是圓的半徑。",
+        "步驟 2：已知直徑 10 cm，半徑 ＝ 10 ÷ 2 ＝ 5（cm）。"
+      ]
+    },
+    {
+      "id": "c_08",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "三圓並列石巨人",
+        "taunt": "「三個相同嘅圓排成一列總長 24 cm，24 ÷ 3 係直徑定半徑？」"
+      },
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "circles_row",
+        "count": 3,
+        "totalText": "總長 24 cm"
+      },
+      "question": "三個大小相同的圓緊貼排成一列，總長度是 24 cm。每個圓的「半徑」是多少 cm？",
+      "options": ["4 cm", "8 cm", "12 cm", "6 cm"],
+      "answer": "4 cm",
+      "commonMistake": "8 cm",
+      "mistakeFeedback": "24 ÷ 3 = 8 cm 係每個圓嘅「直徑」（由左邊到右邊闊度），題目問「半徑」，記得再除以 2 得出 4 cm！",
+      "hintSteps": [
+        "步驟 1：每個圓佔的闊度就是它的直徑：24 ÷ 3 = 8（cm）。",
+        "步驟 2：每個圓的半徑 ＝ 8 ÷ 2 ＝ 4（cm）。"
+      ]
+    },
+    {
+      "id": "c_09",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "dragon",
+        "name": "卡紙剪圓飛龍",
+        "taunt": "「長 14 cm、闊 10 cm 嘅長方形卡紙，最大圓嘅直徑受邊條邊限制？」"
+      },
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "circle_in_rect",
+        "rectWText": "長 14 cm",
+        "rectHText": "闊 10 cm"
+      },
+      "question": "在一張長 14 cm、闊 10 cm 的長方形卡紙內剪出一個最大的圓，這個圓的「半徑」是多少 cm？",
+      "options": ["5 cm", "7 cm", "10 cm", "14 cm"],
+      "answer": "5 cm",
+      "commonMistake": "7 cm",
+      "mistakeFeedback": "長方形較短嘅邊（闊 10 cm）決定最大圓嘅「直徑」，唔可以用長 14 cm 呀！直徑係 10 cm，所以半徑係 10 ÷ 2 = 5 cm！",
+      "hintSteps": [
+        "步驟 1：卡紙的闊度 10 cm 較短，所以最大圓的直徑只可以是 10 cm。",
+        "步驟 2：半徑 ＝ 直徑 ÷ 2 ＝ 10 ÷ 2 ＝ 5（cm）。"
+      ]
+    },
+    {
+      "id": "c_10",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "dragon",
+        "name": "雙圓圓心龍王",
+        "taunt": "「一個畀半徑、一個畀直徑！唔睇清楚就加埋實中伏！」"
+      },
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "two_circles_tangent",
+        "leftText": "大圓半徑 7 cm",
+        "rightText": "小圓直徑 6 cm"
+      },
+      "question": "大圓的半徑是 7 cm，小圓的直徑是 6 cm，兩個圓如圖緊貼並排（外切），兩圓圓心之間的距離是多少 cm？",
+      "options": ["10 cm", "13 cm", "14 cm", "4 cm"],
+      "answer": "10 cm",
+      "commonMistake": "13 cm",
+      "mistakeFeedback": "小心睇清單位名！小圓給出嘅係「直徑 6 cm」，兩圓圓心距離係「大圓半徑 + 小圓半徑」：7 + (6 ÷ 2) = 7 + 3 = 10 cm（唔係 7 + 6 = 13 呀）！",
+      "hintSteps": [
+        "步驟 1：先求小圓半徑 ＝ 直徑 6 ÷ 2 ＝ 3（cm）。",
+        "步驟 2：兩圓圓心距離 ＝ 大圓半徑 + 小圓半徑 ＝ 7 + 3 ＝ 10（cm）。"
+      ]
+    }
+  ]
+}

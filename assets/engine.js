@@ -105,7 +105,9 @@
       unitTitle: "單元一（5S1）：圓",
       subtitle: "第1–2課｜圓心、半徑、直徑與畫圓",
       icon: "⭕",
-      status: "locked"
+      status: "unlocked",
+      file: "topic_07_circle.json",
+      topicId: "p5_circle"
     },
     {
       id: "5N5",
@@ -228,7 +230,13 @@
       helperBorrowOpen: false,
       // 幾何 SVG 與 L 形分割／填補視圖狀態
       polygonSliceMode: "original",
-      polygonSlicerSolved: false
+      polygonSlicerSolved: false,
+      // 圓的認識與互動圓規狀態
+      circlePartSolved: false,
+      selectedCirclePartId: null,
+      compassRadius: 3,
+      compassDrawn: false,
+      compassSolved: false
     };
   }
 
@@ -874,6 +882,11 @@
     currentSession.helperBorrowOpen = false;
     currentSession.polygonSliceMode = "original";
     currentSession.polygonSlicerSolved = false;
+    currentSession.circlePartSolved = false;
+    currentSession.selectedCirclePartId = null;
+    currentSession.compassRadius = 3;
+    currentSession.compassDrawn = false;
+    currentSession.compassSolved = false;
 
     // 頂部標籤與難度等級
     document.getElementById("quizLevelBadge").textContent =
@@ -904,6 +917,8 @@
       algebra_build: "🧪 模式：代數符號組裝魔法陣",
       bar_builder: "🏗️ 模式：棒形圖建造師",
       polygon_slicer: "✂️ 模式：多邊形分割／填補視圖",
+      circle_parts: "🎯 模式：圓形部件識別器",
+      compass_draw: "🧭 模式：互動圓規畫圓台",
       cannon_choice: "🚀 模式：能量炮極速對決"
     };
     document.getElementById("mechanicBadge").textContent = modeNames[mechanic] || modeNames.cannon_choice;
@@ -921,6 +936,8 @@
     document.getElementById("digitRadarArena").classList.add("hidden");
     document.getElementById("fractionHelperArena").classList.add("hidden");
     document.getElementById("geometrySvgArena").classList.add("hidden");
+    document.getElementById("circlePartsArena").classList.add("hidden");
+    document.getElementById("compassDrawArena").classList.add("hidden");
     const lockHint = document.getElementById("cannonLockHint");
     lockHint.classList.add("hidden");
 
@@ -972,6 +989,16 @@
     } else if (mechanic === "polygon_slicer") {
       lockCannons = true;
       lockHint.textContent = "🔒 點擊「✂️ 分割視圖」或「🧩 填補視圖」即可解鎖炮台！";
+      lockHint.classList.remove("hidden");
+    } else if (mechanic === "circle_parts" && q.circlePartsConfig) {
+      setupCirclePartsArena(q.circlePartsConfig);
+      lockCannons = true;
+      lockHint.textContent = "🔒 先在上方圓形點擊正確線段即可解鎖炮台！";
+      lockHint.classList.remove("hidden");
+    } else if (mechanic === "compass_draw" && q.compassConfig) {
+      setupCompassDrawArena(q.compassConfig);
+      lockCannons = true;
+      lockHint.textContent = "🔒 先用圓規畫出指定大小嘅圓即可解鎖炮台！";
       lockHint.classList.remove("hidden");
     }
 
@@ -2177,10 +2204,285 @@
           <text x="166" y="92" font-size="11" font-weight="900" fill="#DC2626">高 ${v.triHeight} m</text>
         </svg>
       `;
+    } else if (v.shape === "circle_radii") {
+      noteText = "💡 圓心 O 到圓周上任何一點的距離（半徑）都相等！";
+      svgContent = `
+        <svg viewBox="0 0 280 180" class="w-full max-w-xs h-auto">
+          <circle cx="140" cy="90" r="66" fill="#E0F2FE" stroke="#0284C7" stroke-width="3"/>
+          <line x1="140" y1="90" x2="206" y2="90" stroke="#EF4444" stroke-width="3"/>
+          <line x1="140" y1="90" x2="100" y2="38" stroke="#10B981" stroke-width="3"/>
+          <circle cx="140" cy="90" r="4.5" fill="#0F172A"/>
+          <text x="132" y="106" font-size="13" font-weight="900" fill="#0F172A">O</text>
+          <text x="212" y="94" font-size="13" font-weight="900" fill="#DC2626">A</text>
+          <text x="90" y="34" font-size="13" font-weight="900" fill="#047857">B</text>
+          <text x="173" y="82" text-anchor="middle" font-size="12" font-weight="900" fill="#DC2626">${escapeHtml(v.radiusA || "OA")}</text>
+          <text x="150" y="56" font-size="12" font-weight="900" fill="#047857">${escapeHtml(v.radiusB || "OB")}</text>
+        </svg>
+      `;
+    } else if (v.shape === "circles_row") {
+      noteText = "💡 每個圓的闊度等於它的「直徑」，求半徑記得再除以 2！";
+      svgContent = `
+        <svg viewBox="0 0 320 155" class="w-full max-w-sm h-auto">
+          <circle cx="75" cy="70" r="42" fill="#BAE6FD" stroke="#0284C7" stroke-width="3"/>
+          <circle cx="159" cy="70" r="42" fill="#BAE6FD" stroke="#0284C7" stroke-width="3"/>
+          <circle cx="243" cy="70" r="42" fill="#BAE6FD" stroke="#0284C7" stroke-width="3"/>
+          <line x1="33" y1="70" x2="285" y2="70" stroke="#DC2626" stroke-width="2" stroke-dasharray="5,3"/>
+          <line x1="33" y1="126" x2="285" y2="126" stroke="#1E293B" stroke-width="2.5"/>
+          <line x1="33" y1="119" x2="33" y2="133" stroke="#1E293B" stroke-width="2.5"/>
+          <line x1="285" y1="119" x2="285" y2="133" stroke="#1E293B" stroke-width="2.5"/>
+          <text x="159" y="146" text-anchor="middle" font-size="13" font-weight="900" fill="#1E293B">${escapeHtml(v.totalText || "")}</text>
+        </svg>
+      `;
+    } else if (v.shape === "circle_in_rect") {
+      noteText = "💡 長方形內剪出最大圓，圓的「直徑」受較短的邊（闊度）限制！";
+      svgContent = `
+        <svg viewBox="0 0 320 175" class="w-full max-w-sm h-auto">
+          <rect x="65" y="25" width="190" height="115" fill="#FEF3C7" stroke="#D97706" stroke-width="3"/>
+          <circle cx="160" cy="82.5" r="57.5" fill="#E0F2FE" stroke="#0284C7" stroke-width="3"/>
+          <line x1="160" y1="25" x2="160" y2="140" stroke="#DC2626" stroke-width="2.2" stroke-dasharray="5,3"/>
+          <circle cx="160" cy="82.5" r="4" fill="#0F172A"/>
+          <text x="160" y="160" text-anchor="middle" font-size="13" font-weight="900" fill="#92400E">${escapeHtml(v.rectWText || "")}</text>
+          <text x="34" y="88" text-anchor="middle" font-size="13" font-weight="900" fill="#DC2626">${escapeHtml(v.rectHText || "")}</text>
+        </svg>
+      `;
+    } else if (v.shape === "two_circles_tangent") {
+      noteText = "💡 兩圓外切並排時，兩圓圓心距離 ＝ 大圓半徑 ＋ 小圓半徑！";
+      svgContent = `
+        <svg viewBox="0 0 330 165" class="w-full max-w-sm h-auto">
+          <circle cx="105" cy="80" r="58" fill="#FDE68A" stroke="#D97706" stroke-width="3"/>
+          <circle cx="205" cy="80" r="42" fill="#BAE6FD" stroke="#0284C7" stroke-width="3"/>
+          <line x1="105" y1="80" x2="205" y2="80" stroke="#DC2626" stroke-width="3"/>
+          <circle cx="105" cy="80" r="4.5" fill="#0F172A"/>
+          <circle cx="205" cy="80" r="4.5" fill="#0F172A"/>
+          <text x="105" y="154" text-anchor="middle" font-size="12" font-weight="900" fill="#92400E">${escapeHtml(v.leftText || "")}</text>
+          <text x="225" y="154" text-anchor="middle" font-size="12" font-weight="900" fill="#0369A1">${escapeHtml(v.rightText || "")}</text>
+          <text x="155" y="70" text-anchor="middle" font-size="12" font-weight="900" fill="#DC2626">圓心距 ?</text>
+        </svg>
+      `;
     }
 
     wrap.innerHTML = svgContent;
     noteEl.textContent = noteText;
+  }
+
+  // ---------- 玩法 J：圓形部件識別器 (circle_parts) ----------
+  function setupCirclePartsArena(cfg) {
+    document.getElementById("circlePartsArena").classList.remove("hidden");
+    document.getElementById("circlePartsInstruction").textContent =
+      cfg.instruction || "🎯 請點擊圖中正確的圓形線段！";
+    document.getElementById("circlePartsBadge").textContent = "👆 直接點擊圓內彩色線段";
+    document.getElementById("circlePartsBadge").className =
+      "px-3 py-1 rounded-full bg-white border border-sky-300 text-sky-900 text-xs font-black";
+    document.getElementById("circlePartsFeedback").textContent =
+      "提示：先觀察線段有沒有連接「圓心 O」及「圓周」！";
+    renderCirclePartsSVG(cfg);
+  }
+
+  function renderCirclePartsSVG(cfg) {
+    const wrap = document.getElementById("circlePartsSvgWrap");
+    const palette = ["#2563EB", "#D97706", "#9333EA", "#EC4899"];
+    const solved = currentSession.circlePartSolved;
+
+    const orderedSegs = [...(cfg.segments || [])].sort((a, b) =>
+      a.id === cfg.targetId ? 1 : b.id === cfg.targetId ? -1 : 0
+    );
+
+    const segsSvg = orderedSegs
+      .map((seg, idx) => {
+        const isTarget = seg.id === cfg.targetId;
+        const isSelected = currentSession.selectedCirclePartId === seg.id;
+        let strokeColor = palette[idx % palette.length];
+        let strokeW = 4;
+        if (solved && isTarget) {
+          strokeColor = "#10B981";
+          strokeW = 6;
+        } else if (isSelected && !solved) {
+          strokeColor = "#EF4444";
+          strokeW = 5;
+        }
+
+        const midX = (seg.x1 + seg.x2) / 2;
+        const midY = (seg.y1 + seg.y2) / 2 - 8;
+
+        return `
+          <g class="circle-hit-line" onclick="pickCirclePart('${escapeHtml(seg.id)}')">
+            <line x1="${seg.x1}" y1="${seg.y1}" x2="${seg.x2}" y2="${seg.y2}" stroke="${strokeColor}" stroke-width="${strokeW}" stroke-linecap="round" />
+            <line x1="${seg.x1}" y1="${seg.y1}" x2="${seg.x2}" y2="${seg.y2}" stroke="transparent" stroke-width="20" />
+            <circle cx="${seg.x1}" cy="${seg.y1}" r="3.5" fill="${strokeColor}" />
+            <circle cx="${seg.x2}" cy="${seg.y2}" r="3.5" fill="${strokeColor}" />
+            <rect x="${midX - 15}" y="${midY - 12}" width="30" height="16" rx="6" fill="#FFFFFF" stroke="${strokeColor}" stroke-width="1.5" />
+            <text x="${midX}" y="${midY}" text-anchor="middle" font-size="11" font-weight="900" fill="${strokeColor}">${escapeHtml(seg.label)}</text>
+          </g>
+        `;
+      })
+      .join("");
+
+    const centerHtml =
+      cfg.showCenter !== false
+        ? `<g style="pointer-events:none">
+             <circle cx="150" cy="100" r="5" fill="#0F172A" />
+             <text x="142" y="116" font-size="13" font-weight="900" fill="#0F172A">O</text>
+           </g>`
+        : "";
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 300 200" class="w-full max-w-xs sm:max-w-sm h-auto">
+        <circle cx="150" cy="100" r="75" fill="#F0F9FF" stroke="#0284C7" stroke-width="3" />
+        ${segsSvg}
+        ${centerHtml}
+      </svg>
+    `;
+  }
+
+  function pickCirclePart(segId) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.circlePartsConfig || currentSession.circlePartSolved || currentSession.answeredCurrent) return;
+    const cfg = q.circlePartsConfig;
+    const seg = (cfg.segments || []).find((s) => s.id === segId);
+    if (!seg) return;
+
+    currentSession.selectedCirclePartId = segId;
+    const fbEl = document.getElementById("circlePartsFeedback");
+    const badgeEl = document.getElementById("circlePartsBadge");
+
+    if (segId === cfg.targetId) {
+      playTone("slash");
+      currentSession.circlePartSolved = true;
+      badgeEl.textContent = `✅ 已識別 ${seg.label}！`;
+      badgeEl.className = "px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-black";
+      fbEl.innerHTML = `<span class="text-emerald-700">🎯 啱晒！線段 ${escapeHtml(seg.label)} 就係正確目標，能量炮台已解鎖！</span>`;
+      renderCirclePartsSVG(cfg);
+      document.getElementById("cannonLockHint").classList.add("hidden");
+      unlockCannons();
+    } else {
+      playTone("wrong");
+      const hint = seg.wrongHint || `線段 ${seg.label} 唔符合條件喎，再試下另一條！`;
+      fbEl.innerHTML = `<span class="text-rose-600">⚠️ ${escapeHtml(hint)}</span>`;
+      renderCirclePartsSVG(cfg);
+      showToast(hint);
+    }
+  }
+
+  // ---------- 玩法 K：互動圓規畫圓台 (compass_draw) ----------
+  function setupCompassDrawArena(cfg) {
+    document.getElementById("compassDrawArena").classList.remove("hidden");
+    currentSession.compassRadius = Number(cfg.initialRadius) || 3;
+    currentSession.compassDrawn = false;
+    currentSession.compassSolved = false;
+
+    document.getElementById("compassDrawInstruction").textContent =
+      cfg.instruction || "🧭 調整圓規兩腳距離（半徑），再點擊旋轉畫圓！";
+    document.getElementById("compassPromptSpec").textContent = cfg.promptSpec || "目標：畫圓";
+    document.getElementById("compassDrawFeedback").textContent =
+      "提示：圓規兩腳之間的距離等於圓的「半徑」！";
+
+    const slider = document.getElementById("compassRadiusSlider");
+    if (slider) {
+      slider.min = String(cfg.minRadius || 1);
+      slider.max = String(cfg.maxRadius || 8);
+      slider.value = String(currentSession.compassRadius);
+      slider.disabled = false;
+    }
+    const drawBtn = document.getElementById("compassDrawBtn");
+    if (drawBtn) {
+      drawBtn.disabled = false;
+      drawBtn.classList.remove("opacity-50");
+      drawBtn.textContent = "🧭 旋轉畫圓";
+    }
+    renderCompassDrawSVG(cfg);
+  }
+
+  function adjustCompassRadius(delta) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.compassConfig || currentSession.compassSolved || currentSession.answeredCurrent) return;
+    const cfg = q.compassConfig;
+    const minR = cfg.minRadius || 1;
+    const maxR = cfg.maxRadius || 8;
+    const nextR = Math.max(minR, Math.min(maxR, currentSession.compassRadius + delta));
+    if (nextR !== currentSession.compassRadius) {
+      playTone("pop");
+      currentSession.compassRadius = nextR;
+      currentSession.compassDrawn = false;
+      const slider = document.getElementById("compassRadiusSlider");
+      if (slider) slider.value = String(nextR);
+      renderCompassDrawSVG(cfg);
+    }
+  }
+
+  function setCompassRadius(val) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.compassConfig || currentSession.compassSolved || currentSession.answeredCurrent) return;
+    const cfg = q.compassConfig;
+    const minR = cfg.minRadius || 1;
+    const maxR = cfg.maxRadius || 8;
+    const nextR = Math.max(minR, Math.min(maxR, Number(val) || minR));
+    currentSession.compassRadius = nextR;
+    currentSession.compassDrawn = false;
+    renderCompassDrawSVG(cfg);
+  }
+
+  function drawCompassCircle() {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.compassConfig || currentSession.compassSolved || currentSession.answeredCurrent) return;
+    const cfg = q.compassConfig;
+    currentSession.compassDrawn = true;
+    const fbEl = document.getElementById("compassDrawFeedback");
+
+    if (currentSession.compassRadius === cfg.targetRadius) {
+      playTone("slash");
+      currentSession.compassSolved = true;
+      renderCompassDrawSVG(cfg);
+      fbEl.innerHTML = `<span class="text-emerald-700">🎉 畫圓成功！圓規張開半徑 ${currentSession.compassRadius} cm，能量炮台已解鎖！</span>`;
+      const slider = document.getElementById("compassRadiusSlider");
+      if (slider) slider.disabled = true;
+      const drawBtn = document.getElementById("compassDrawBtn");
+      if (drawBtn) {
+        drawBtn.disabled = true;
+        drawBtn.classList.add("opacity-50");
+        drawBtn.textContent = "✅ 已畫出正確圓形";
+      }
+      document.getElementById("cannonLockHint").classList.add("hidden");
+      unlockCannons();
+    } else {
+      playTone("wrong");
+      renderCompassDrawSVG(cfg);
+      const hint = cfg.wrongRadiusHint || "圓規半徑未符合題目要求，再調校一次！";
+      fbEl.innerHTML = `<span class="text-rose-600">⚠️ ${escapeHtml(hint)}</span>`;
+      showToast(hint);
+    }
+  }
+
+  function renderCompassDrawSVG(cfg) {
+    const wrap = document.getElementById("compassDrawSvgWrap");
+    const rCm = currentSession.compassRadius;
+    const pxPerCm = 11;
+    const rPx = rCm * pxPerCm;
+    const cx = 150;
+    const cy = 105;
+    const legX = cx + rPx;
+
+    const circleColor = currentSession.compassSolved ? "#10B981" : "#EC4899";
+    const drawnCircleSvg = currentSession.compassDrawn
+      ? `<circle cx="${cx}" cy="${cy}" r="${rPx}" fill="${currentSession.compassSolved ? "rgba(16,185,129,0.12)" : "rgba(236,72,153,0.1)"}" stroke="${circleColor}" stroke-width="3" class="animate-circle-draw" />`
+      : `<circle cx="${cx}" cy="${cy}" r="${rPx}" fill="none" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="4,4" />`;
+
+    wrap.innerHTML = `
+      <svg viewBox="0 0 300 220" class="w-full max-w-xs sm:max-w-sm h-auto">
+        ${drawnCircleSvg}
+        <!-- 圓規兩腳 -->
+        <line x1="${(cx + legX) / 2}" y1="30" x2="${cx}" y2="${cy}" stroke="#475569" stroke-width="4" stroke-linecap="round" />
+        <line x1="${(cx + legX) / 2}" y1="30" x2="${legX}" y2="${cy}" stroke="#EC4899" stroke-width="4" stroke-linecap="round" />
+        <circle cx="${(cx + legX) / 2}" cy="28" r="7" fill="#F59E0B" stroke="#92400E" stroke-width="2" />
+        <!-- 半徑測量線 -->
+        <line x1="${cx}" y1="${cy}" x2="${legX}" y2="${cy}" stroke="#DC2626" stroke-width="2.5" stroke-dasharray="4,2" />
+        <circle cx="${cx}" cy="${cy}" r="4" fill="#0F172A" />
+        <circle cx="${legX}" cy="${cy}" r="4" fill="#EC4899" />
+        <text x="${(cx + legX) / 2}" y="${cy - 8}" text-anchor="middle" font-size="12" font-weight="900" fill="#DC2626">半徑 r = ${rCm} cm</text>
+        <!-- 底部直尺刻度 -->
+        <rect x="60" y="192" width="180" height="20" rx="4" fill="#FEF3C7" stroke="#D97706" stroke-width="1.5" />
+        <text x="150" y="206" text-anchor="middle" font-size="11" font-weight="900" fill="#92400E">目前圓規兩腳張開：${rCm} cm（對應直徑 ${rCm * 2} cm）</text>
+      </svg>
+    `;
   }
 
   // ---------- 能量炮選項渲染與解鎖 ----------
@@ -2745,6 +3047,10 @@
   window.pickHelperLcm = pickHelperLcm;
   window.toggleBorrowPizzaPanel = toggleBorrowPizzaPanel;
   window.setPolygonSliceMode = setPolygonSliceMode;
+  window.pickCirclePart = pickCirclePart;
+  window.adjustCompassRadius = adjustCompassRadius;
+  window.setCompassRadius = setCompassRadius;
+  window.drawCompassCircle = drawCompassCircle;
   window.revealNextHint = revealNextHint;
   window.useFiftyFifty = useFiftyFifty;
   window.useShieldItem = useShieldItem;

@@ -279,4 +279,23 @@ button {
   transform: translateY(-2px);
 }
 
+/* -------------------------------------------------------------------------
+   圓的認識與互動圓規：手指友善點擊熱區與畫圓動畫
+   ------------------------------------------------------------------------- */
+.circle-hit-line {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@keyframes drawCircleStroke {
+  0% { stroke-dashoffset: 600; }
+  100% { stroke-dashoffset: 0; }
+}
+
+.animate-circle-draw {
+  stroke-dasharray: 600;
+  animation: drawCircleStroke 0.65s ease-out forwards;
+}
+
+
 
