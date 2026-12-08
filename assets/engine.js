@@ -249,6 +249,7 @@
       fiftyFiftyLeft: 2,
       shieldsLeft: 1,
       shieldActive: false,
+      enragedTriggered: false,
       questionStartTime: 0,
       // 約簡斬擊狀態
       selectedBubbleKey: null,
@@ -436,6 +437,42 @@
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
         osc.start(now);
         osc.stop(now + 0.22);
+      } else if (type === "magic") {
+        const notes = [659.25, 880, 1174.66];
+        notes.forEach((freq, idx) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = "sine";
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          o.frequency.setValueAtTime(freq, now + idx * 0.06);
+          g.gain.setValueAtTime(0.15, now + idx * 0.06);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.24);
+          o.start(now + idx * 0.06);
+          o.stop(now + idx * 0.06 + 0.24);
+        });
+      } else if (type === "block") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(980, now + 0.14);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      } else if (type === "crit") {
+        const notes = [523.25, 783.99, 1318.51];
+        notes.forEach((freq, idx) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = "triangle";
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          o.frequency.setValueAtTime(freq, now + idx * 0.055);
+          g.gain.setValueAtTime(0.22, now + idx * 0.055);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.34);
+          o.start(now + idx * 0.055);
+          o.stop(now + idx * 0.055 + 0.34);
+        });
       } else if (type === "win") {
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, idx) => {
@@ -978,6 +1015,10 @@
     document.getElementById("heroHpText").textContent = `HP ${currentSession.heroHp}/100`;
     document.getElementById("heroHpBar").style.width = `${currentSession.heroHp}%`;
     document.getElementById("shieldStatusTag").classList.toggle("hidden", !currentSession.shieldActive);
+    const heroBoxEl = document.getElementById("heroBox");
+    if (heroBoxEl) heroBoxEl.classList.toggle("hero-shield-active", !!currentSession.shieldActive);
+    const shieldDomeEl = document.getElementById("heroShieldDome");
+    if (shieldDomeEl) shieldDomeEl.classList.toggle("hidden", !currentSession.shieldActive);
 
     const isAssessment = currentSession.mode === "assessment";
     const ffBtn = document.getElementById("fiftyFiftyBtn");
@@ -1101,6 +1142,11 @@
       }
     }
 
+    const fxLayer = document.getElementById("battleFxLayer");
+    if (fxLayer) fxLayer.innerHTML = "";
+    const heroDmgOverlay = document.getElementById("heroDamageOverlay");
+    if (heroDmgOverlay) heroDmgOverlay.innerHTML = "";
+
     const bossBadge = document.getElementById("bossPhaseBadge");
     const arenaEl = document.getElementById("battleArena");
     const monster = isAssessment
@@ -1117,6 +1163,10 @@
       document.getElementById("monsterTaunt").innerHTML = formatMathHTML(
         isEnraged && monster.enragedTaunt ? monster.enragedTaunt : monster.taunt
       );
+      if (isEnraged && !currentSession.enragedTriggered) {
+        currentSession.enragedTriggered = true;
+        BattleVFX.playBossEnrageAwaken();
+      }
     } else {
       currentSession.monsterMaxHp = Number(monster.maxHp) > 0 ? Number(monster.maxHp) : 100;
       currentSession.monsterHp = currentSession.monsterMaxHp;
@@ -1125,7 +1175,9 @@
       document.getElementById("monsterTaunt").innerHTML = formatMathHTML(monster.taunt);
     }
 
-    document.getElementById("monsterSprite").innerHTML = getMonsterVisualHTML(monster.type, false);
+    const monsterSpriteEl = document.getElementById("monsterSprite");
+    monsterSpriteEl.classList.remove("monster-ko");
+    monsterSpriteEl.innerHTML = getMonsterVisualHTML(monster.type, false);
     document.getElementById("monsterName").textContent = monster.name;
     updateMonsterHpUI(monster.type);
     document.getElementById("damageOverlay").innerHTML = "";
@@ -2772,6 +2824,188 @@
     }
   }
 
+  // =========================================================================
+  // 10A. 戰鬥與道具沉浸視覺特效 (BattleVFX)
+  // =========================================================================
+  const BattleVFX = {
+    triggerClass(el, className, durationMs) {
+      if (!el) return;
+      el.classList.remove(className);
+      void el.offsetWidth;
+      el.classList.add(className);
+      if (durationMs > 0) {
+        setTimeout(() => el.classList.remove(className), durationMs);
+      }
+    },
+
+    spawnSparks(layer, xPct, yPct, colors, count) {
+      if (!layer) return;
+      for (let i = 0; i < count; i++) {
+        const spark = document.createElement("span");
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const dist = 24 + Math.random() * 44;
+        const tx = Math.round(Math.cos(angle) * dist);
+        const ty = Math.round(Math.sin(angle) * dist);
+        spark.className = "fx-spark";
+        spark.style.left = `${xPct}%`;
+        spark.style.top = `${yPct}%`;
+        spark.style.background = colors[i % colors.length];
+        spark.style.boxShadow = `0 0 8px ${colors[i % colors.length]}`;
+        spark.style.setProperty("--tx", `${tx}px`);
+        spark.style.setProperty("--ty", `${ty}px`);
+        layer.appendChild(spark);
+        setTimeout(() => spark.remove(), 600);
+      }
+    },
+
+    playHeroAttack(isFever, isKO, comboCount) {
+      const heroIcon = document.getElementById("battleHeroIcon");
+      const monsterBox = document.getElementById("monsterBox");
+      const monsterSprite = document.getElementById("monsterSprite");
+      const fxLayer = document.getElementById("battleFxLayer");
+
+      this.triggerClass(heroIcon, "hero-lunge", 380);
+
+      if (fxLayer) {
+        const beam = document.createElement("div");
+        beam.className = isFever ? "fx-projectile-fever" : "fx-projectile";
+        fxLayer.appendChild(beam);
+        setTimeout(() => beam.remove(), 420);
+
+        if (isFever) {
+          const banner = document.createElement("div");
+          banner.className = "fx-combo-banner";
+          banner.textContent = `🔥 x${comboCount} COMBO FEVER!`;
+          fxLayer.appendChild(banner);
+          setTimeout(() => banner.remove(), 880);
+        }
+      }
+
+      setTimeout(() => {
+        this.triggerClass(monsterBox, "monster-hit-flash", 440);
+        const sparkColors = isFever
+          ? ["#FACC15", "#F97316", "#EF4444", "#FFFFFF"]
+          : ["#38BDF8", "#818CF8", "#FDE047", "#FFFFFF"];
+        this.spawnSparks(fxLayer, 82, 50, sparkColors, isFever ? 12 : 8);
+
+        if (isKO && monsterSprite) {
+          monsterSprite.classList.add("monster-ko");
+          this.spawnSparks(fxLayer, 82, 50, ["#FACC15", "#34D399", "#F472B6", "#38BDF8"], 14);
+        }
+      }, 150);
+    },
+
+    playMonsterCounter(blockedByShield) {
+      const monsterSprite = document.getElementById("monsterSprite");
+      const heroBox = document.getElementById("heroBox");
+      const arena = document.getElementById("battleArena");
+      const fxLayer = document.getElementById("battleFxLayer");
+      const heroDmgOverlay = document.getElementById("heroDamageOverlay");
+
+      this.triggerClass(monsterSprite, "monster-lunge", 400);
+
+      if (fxLayer) {
+        const bolt = document.createElement("div");
+        bolt.className = "fx-projectile-enemy";
+        fxLayer.appendChild(bolt);
+        setTimeout(() => bolt.remove(), 420);
+      }
+
+      setTimeout(() => {
+        if (blockedByShield) {
+          if (fxLayer) {
+            const wave = document.createElement("div");
+            wave.className = "fx-shield-block";
+            wave.style.left = "18%";
+            wave.style.top = "50%";
+            fxLayer.appendChild(wave);
+            setTimeout(() => wave.remove(), 680);
+            this.spawnSparks(fxLayer, 18, 50, ["#38BDF8", "#7DD3FC", "#FFFFFF"], 10);
+          }
+          if (heroDmgOverlay) {
+            heroDmgOverlay.innerHTML = `<div class="damage-floater text-lg sm:text-xl font-black text-sky-300 drop-shadow-md">🛡️ BLOCKED!</div>`;
+            setTimeout(() => {
+              if (heroDmgOverlay) heroDmgOverlay.innerHTML = "";
+            }, 950);
+          }
+        } else {
+          this.triggerClass(heroBox, "hero-hit-flash", 440);
+          this.triggerClass(arena, "animate-shake", 400);
+          this.spawnSparks(fxLayer, 18, 50, ["#EF4444", "#F43F5E", "#C084FC"], 8);
+          if (heroDmgOverlay) {
+            heroDmgOverlay.innerHTML = `<div class="damage-floater text-xl sm:text-2xl font-black text-rose-300 drop-shadow-md">-20 HP</div>`;
+            setTimeout(() => {
+              if (heroDmgOverlay) heroDmgOverlay.innerHTML = "";
+            }, 950);
+          }
+        }
+      }, 170);
+    },
+
+    playBossEnrageAwaken() {
+      const fxLayer = document.getElementById("battleFxLayer");
+      const arena = document.getElementById("battleArena");
+      this.triggerClass(arena, "animate-shake", 420);
+      if (fxLayer) {
+        const wave = document.createElement("div");
+        wave.className = "fx-boss-enrage-wave";
+        fxLayer.appendChild(wave);
+        setTimeout(() => wave.remove(), 750);
+
+        const banner = document.createElement("div");
+        banner.className = "fx-combo-banner";
+        banner.textContent = "⚡ 小 BOSS 狂暴覺醒！";
+        fxLayer.appendChild(banner);
+        setTimeout(() => banner.remove(), 900);
+      }
+    },
+
+    playFiftyFiftyScan(eliminatedBtns) {
+      const scanner = document.getElementById("scannerOverlay");
+      if (scanner) {
+        scanner.classList.remove("hidden");
+        this.triggerClass(scanner, "scanner-sweep", 540);
+        setTimeout(() => scanner.classList.add("hidden"), 550);
+      }
+      (eliminatedBtns || []).forEach((btn) => {
+        btn.classList.add("option-eliminated");
+        if (!btn.querySelector(".fx-lock-tag")) {
+          const tag = document.createElement("span");
+          tag.className = "fx-lock-tag ml-auto text-xs font-black text-purple-600 shrink-0";
+          tag.textContent = "🎯 已鎖定";
+          btn.appendChild(tag);
+        }
+      });
+    },
+
+    playShieldActivate() {
+      const fxLayer = document.getElementById("battleFxLayer");
+      if (!fxLayer) return;
+      const wave = document.createElement("div");
+      wave.className = "fx-shield-block";
+      wave.style.left = "18%";
+      wave.style.top = "50%";
+      fxLayer.appendChild(wave);
+      setTimeout(() => wave.remove(), 680);
+      this.spawnSparks(fxLayer, 18, 50, ["#38BDF8", "#22D3EE", "#FFFFFF"], 8);
+    },
+
+    playFairyHint(hintLi) {
+      playTone("magic");
+      if (hintLi) {
+        hintLi.classList.add("hint-glow-pop");
+      }
+      const hintsBox = document.getElementById("hintsBox");
+      if (hintsBox) {
+        const fairy = document.createElement("span");
+        fairy.className = "fx-fairy-fly";
+        fairy.textContent = "🧚✨";
+        hintsBox.appendChild(fairy);
+        setTimeout(() => fairy.remove(), 800);
+      }
+    }
+  };
+
   function applyMonsterDamage(damageAmount, monsterType) {
     const beforeHp = Number(currentSession.monsterHp) || 0;
     const dmg = Math.max(0, Number(damageAmount) || 0);
@@ -2806,7 +3040,6 @@
     if (isCorrect) {
       currentSession.answeredCurrent = true;
       if (speedTimerInterval) clearInterval(speedTimerInterval);
-      playTone("laser");
 
       btnEl.classList.remove("bg-slate-50", "border-slate-200", "hover:bg-indigo-50");
       btnEl.classList.add("bg-emerald-100", "border-emerald-500", "text-emerald-950");
@@ -2830,6 +3063,9 @@
         }
       }
 
+      const isFever = currentSession.combo >= 2;
+      playTone(isFever ? "crit" : "laser");
+
       currentSession.sessionCoins += earnedCoins;
       userSave.coins += earnedCoins;
       saveProgress();
@@ -2844,6 +3080,7 @@
         : currentSession.monsterMaxHp || 100;
 
       applyMonsterDamage(damage, bossType);
+      BattleVFX.playHeroAttack(isFever, currentSession.monsterHp <= 0, currentSession.combo);
 
       if (isAssessment) {
         currentSession.examRecords.push({
@@ -2896,15 +3133,14 @@
       btnEl.classList.add("bg-rose-100", "border-rose-400", "opacity-70", "animate-shake");
 
       if (currentSession.shieldActive) {
-        playTone("shield");
+        playTone("block");
         currentSession.shieldActive = false;
+        BattleVFX.playMonsterCounter(true);
         showToast("🛡️ 魔法護盾成功抵擋咗怪獸嘅反擊！無扣血！");
       } else {
         playTone("wrong");
         currentSession.heroHp = Math.max(20, currentSession.heroHp - 20);
-        const arena = document.getElementById("battleArena");
-        arena.classList.add("animate-shake");
-        setTimeout(() => arena.classList.remove("animate-shake"), 400);
+        BattleVFX.playMonsterCounter(false);
       }
 
       updateBattleHud();
@@ -2932,9 +3168,10 @@
 
     document.getElementById("hintsBox").classList.remove("hidden");
     const li = document.createElement("li");
-    li.className = "p-2.5 rounded-xl bg-white border border-sky-100 shadow-2xs animate-pop";
+    li.className = "p-2.5 rounded-xl bg-white border border-sky-100 shadow-2xs";
     li.innerHTML = formatMathHTML(stepText);
     document.getElementById("hintsList").appendChild(li);
+    BattleVFX.playFairyHint(li);
 
     const total = q.hintSteps.length;
     const hintBtn = document.getElementById("hintBtn");
@@ -2963,6 +3200,7 @@
       btn.disabled = true;
       btn.classList.add("opacity-30", "line-through");
     });
+    BattleVFX.playFiftyFiftyScan(toRemove);
 
     updateBattleHud();
     showToast("🔍 透視鏡發動！已幫你消除兩個干擾選項！");
@@ -2973,6 +3211,7 @@
     playTone("shield");
     currentSession.shieldsLeft--;
     currentSession.shieldActive = true;
+    BattleVFX.playShieldActivate();
     updateBattleHud();
     showToast("🛡️ 魔法護盾已啟動！下次答錯唔會扣血！");
   }

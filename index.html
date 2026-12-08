@@ -221,12 +221,16 @@
       <!-- 戰鬥舞台 Arena (勇者 vs 數學怪獸) -->
       <div id="battleArena" class="bg-gradient-to-b from-indigo-900 via-indigo-800 to-slate-900 text-white rounded-3xl p-4 sm:p-6 shadow-lg border-2 border-indigo-400/40 relative overflow-hidden">
         <div class="absolute inset-0 opacity-15 pointer-events-none" style="background-image: radial-gradient(#FFF 1.5px, transparent 1.5px); background-size: 26px 26px;"></div>
+        <div id="battleFxLayer" class="absolute inset-0 pointer-events-none z-30 overflow-hidden"></div>
 
         <div class="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
           <!-- 左側：小勇者狀態 -->
-          <div class="md:col-span-4 bg-white/10 backdrop-blur-sm rounded-2xl p-3.5 border border-white/15 flex items-center gap-3">
-            <div id="battleHeroIcon" class="w-14 h-14 rounded-2xl bg-indigo-500/40 border-2 border-indigo-300 flex items-center justify-center text-3xl shrink-0">
-              🦊
+          <div id="heroBox" class="md:col-span-4 bg-white/10 backdrop-blur-sm rounded-2xl p-3.5 border border-white/15 flex items-center gap-3 relative transition-all">
+            <div class="relative shrink-0">
+              <div id="battleHeroIcon" class="w-14 h-14 rounded-2xl bg-indigo-500/40 border-2 border-indigo-300 flex items-center justify-center text-3xl relative z-10">
+                🦊
+              </div>
+              <span id="heroShieldDome" class="hidden hero-shield-dome pointer-events-none"></span>
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between text-xs font-black">
@@ -240,6 +244,7 @@
                 🛡️ 魔法護盾啟動中
               </div>
             </div>
+            <div id="heroDamageOverlay" class="absolute inset-0 flex items-center justify-center pointer-events-none z-20"></div>
           </div>
 
           <!-- 中間：VS 與回合進度 -->
@@ -555,7 +560,8 @@
         </div>
 
         <!-- ========== 能量炮作答區 (四選一攻擊炮台) ========== -->
-        <div id="cannonSection" class="mt-6">
+        <div id="cannonSection" class="mt-6 relative overflow-hidden rounded-2xl">
+          <div id="scannerOverlay" class="hidden scanner-sweep pointer-events-none"></div>
           <div class="text-xs font-extrabold text-slate-400 uppercase tracking-wider mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <span>🎯 選擇正確能量炮發射攻擊：</span>
             <span id="cannonLockHint" class="hidden text-indigo-600 font-black">🔒 完成上方互動機關即可解鎖炮台！</span>
@@ -575,7 +581,7 @@
         </div>
 
         <!-- 分步提示顯示區 -->
-        <div id="hintsBox" class="hidden mt-4 bg-sky-50 border-2 border-sky-200 rounded-2xl p-4">
+        <div id="hintsBox" class="hidden mt-4 bg-sky-50 border-2 border-sky-200 rounded-2xl p-4 relative overflow-hidden">
           <div class="font-black text-sky-900 text-sm mb-2 flex items-center gap-1.5">
             <span>🧚</span> 精靈分步拆解：
           </div>
