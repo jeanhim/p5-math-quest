@@ -1,0 +1,350 @@
+{
+  "examId": "exam_sem1_a",
+  "semester": "sem1_a",
+  "semesterLabel": "上學期 A 冊",
+  "title": "上學期 A 冊 · 混合單元小 BOSS 總評估",
+  "subtitle": "涵蓋多位數、分數加減及面積（共 15 題全新綜合挑戰）",
+  "boss": {
+    "type": "golem",
+    "name": "上 A 冊知識巨像王",
+    "maxHp": 1500,
+    "taunt": "「我要一次過考驗你多位數、分數加減同面積嘅實力！」",
+    "enragedTaunt": "「唔錯喎！進入狂暴形態，睇你頂唔頂得住最後幾關！」"
+  },
+  "units": [
+    {
+      "code": "5N1",
+      "name": "多位數",
+      "topicId": "p5_multi_digit",
+      "advice": "建議重溫《多位數》秘笈：用「億｜萬｜個」每 4 位畫分級線，四捨五入只睇右邊第一位！"
+    },
+    {
+      "code": "5N2",
+      "name": "分數加減",
+      "topicId": "p5_fraction_add_sub",
+      "advice": "建議重溫《分數加減》秘笈：先找最小公倍數通分母，唔夠減記得向整數借 1，混合題由左至右計！"
+    },
+    {
+      "code": "5M1",
+      "name": "面積",
+      "topicId": "p5_polygon_area",
+      "advice": "建議重溫《面積》秘笈：認清垂直高（90°），三角形與梯形記得「÷ 2」，逆向求底高記得先「× 2」！"
+    }
+  ],
+  "questions": [
+    {
+      "id": "ea_01",
+      "unitCode": "5N1",
+      "unitLabel": "🔢 多位數 (5N1)",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "radarConfig": {
+        "items": [{ "label": "評估大數", "digits": "73418509" }],
+        "focusPos": 5,
+        "focusNote": "由右邊個位數起第 6 位是「十萬位」（數字 4）"
+      },
+      "question": "在多位數 73 418 509 中，數字「4」在什麼位？它表示的數值是多少？",
+      "options": ["十萬位，400000", "百萬位，4000000", "萬位，40000", "千萬位，40000000"],
+      "answer": "十萬位，400000",
+      "commonMistake": "百萬位，4000000",
+      "mistakeFeedback": "從右邊個位數起：個、十、百、千、萬、十萬，所以 4 在十萬位，表示 400000！",
+      "hintSteps": [
+        "步驟 1：先分級：7341｜8509，萬級由右至左為萬、十萬、百萬、千萬。",
+        "步驟 2：4 位於十萬位，數值是 400000。"
+      ]
+    },
+    {
+      "id": "ea_02",
+      "unitCode": "5N1",
+      "unitLabel": "🔢 多位數 (5N1)",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "radarConfig": {
+        "items": [{ "label": "億級寫數", "digits": "?????????" }]
+      },
+      "question": "寫出「五億零六十萬零八百」的阿拉伯數字寫法：",
+      "options": ["500600800", "50600800", "500060800", "506000800"],
+      "answer": "500600800",
+      "commonMistake": "50600800",
+      "mistakeFeedback": "分三級寫數：億級係「5」、萬級係「0060」（四位補齊零）、個級係「0800」，合埋是 500600800（九位數）！",
+      "hintSteps": [
+        "步驟 1：億級寫 5，萬級「六十萬」寫 0060，個級「八百」寫 0800。",
+        "步驟 2：三級連寫得出 500600800。"
+      ]
+    },
+    {
+      "id": "ea_03",
+      "unitCode": "5N1",
+      "unitLabel": "🔢 多位數 (5N1)",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "radarConfig": {
+        "items": [
+          { "label": "P", "digits": "42090000" },
+          { "label": "Q", "digits": "42900000" },
+          { "label": "R", "digits": "9990000" }
+        ]
+      },
+      "question": "把以下三個數由大至小排列：P = 42 090 000、Q = 42 900 000、R = 9 990 000。",
+      "options": ["Q > P > R", "R > Q > P", "P > Q > R", "Q > R > P"],
+      "answer": "Q > P > R",
+      "commonMistake": "R > Q > P",
+      "mistakeFeedback": "比較大數先數「位數」：R 只有 7 位數，P 同 Q 都有 8 位數，所以 R 最小！再比十萬位：Q 的 9 > P 的 0。",
+      "hintSteps": [
+        "步驟 1：R 是 7 位數，P 與 Q 是 8 位數，故 R 最小。",
+        "步驟 2：P 與 Q 的千萬及百萬位同為 42，十萬位 Q 是 9 > P 的 0，因此 Q > P > R。"
+      ]
+    },
+    {
+      "id": "ea_04",
+      "unitCode": "5N1",
+      "unitLabel": "🔢 多位數 (5N1)",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "radarConfig": {
+        "items": [{ "label": "取近似值", "digits": "58972400" }],
+        "roundTargetPos": 6,
+        "observePos": 5,
+        "roundNote": "目標：百萬位（8）｜ 觀察右邊十萬位（9）→ 進 1 變 59 000 000！"
+      },
+      "question": "把 58 972 400 用四捨五入法取近似值至最接近的「百萬位」：",
+      "options": ["59 000 000", "58 000 000", "58 900 000", "60 000 000"],
+      "answer": "59 000 000",
+      "commonMistake": "58 000 000",
+      "mistakeFeedback": "湊整至百萬位要看右邊「十萬位」（9），9 要進 1，百萬位由 8 變成 9，得出 59 000 000！",
+      "hintSteps": [
+        "步驟 1：百萬位是 8，右邊相鄰的十萬位是 9（五入）。",
+        "步驟 2：百萬位 8 + 1 = 9，後面各數位改為 0，得出 59 000 000。"
+      ]
+    },
+    {
+      "id": "ea_05",
+      "unitCode": "5N1",
+      "unitLabel": "🔢 多位數 (5N1)",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "question": "小息時把一盒紅豆平均鋪在分成 15 個相等方格的托盤上，點算其中一格有 64 粒紅豆，估計整盒紅豆大約有多少粒？",
+      "options": ["960 粒", "79 粒", "640 粒", "320 粒"],
+      "answer": "960 粒",
+      "commonMistake": "79 粒",
+      "mistakeFeedback": "估計大數量要用「每格數量 × 總格數」：64 × 15 = 960 粒，唔係加法（64 + 15）呀！",
+      "hintSteps": [
+        "步驟 1：每格約 64 粒，共有 15 個相等方格。",
+        "步驟 2：64 × 15 = 960（粒）。"
+      ]
+    },
+    {
+      "id": "ea_06",
+      "unitCode": "5N2",
+      "unitLabel": "🍕 分數加減 (5N2)",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "question": "不用通分，快速判斷以下哪個分數比 1/2 小？",
+      "options": ["5/11", "4/7", "7/12", "5/8"],
+      "answer": "5/11",
+      "commonMistake": "4/7",
+      "mistakeFeedback": "睇分母嘅一半：11 的一半是 5.5，5/11 分子 5 < 5.5，所以比 1/2 小；而 4/7（7 的一半 3.5）比 1/2 大！",
+      "hintSteps": [
+        "步驟 1：比較分子與「分母 ÷ 2」：11 的一半是 5.5，5 < 5.5。",
+        "步驟 2：其餘 4/7、7/12、5/8 的分子均大於分母一半，只有 5/11 < 1/2 。"
+      ]
+    },
+    {
+      "id": "ea_07",
+      "unitCode": "5N2",
+      "unitLabel": "🍕 分數加減 (5N2)",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "question": "計算 2/5 + 3/10 + 1/2 （答案以最簡帶分數表示）：",
+      "options": ["1 1/5", "6/17", "12/10", "1 2/10"],
+      "answer": "1 1/5",
+      "commonMistake": "6/17",
+      "mistakeFeedback": "唔可以分子分母各自相加！5、10、2 嘅最小公倍數係 10： 4/10 + 3/10 + 5/10 = 12/10 = 1 1/5 ！",
+      "hintSteps": [
+        "步驟 1：通分母為 10： 4/10 + 3/10 + 5/10 = 12/10 。",
+        "步驟 2：化為帶分數並約至最簡： 12/10 = 1 2/10 = 1 1/5 。"
+      ]
+    },
+    {
+      "id": "ea_08",
+      "unitCode": "5N2",
+      "unitLabel": "🍕 分數加減 (5N2)",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "question": "水桶原有 6 升水，淋花用去 2 5/9 升，還餘下水多少升？",
+      "options": ["3 4/9 升", "4 5/9 升", "4 4/9 升", "3 5/9 升"],
+      "answer": "3 4/9 升",
+      "commonMistake": "4 5/9 升",
+      "mistakeFeedback": "整數 6 減帶分數要借 1 切餅！把 6 寫成 5 9/9 ，再減 2 5/9 = 3 4/9 升！",
+      "hintSteps": [
+        "步驟 1：從 6 借 1 化為 5 9/9 。",
+        "步驟 2：5 9/9 - 2 5/9 = 3 4/9（升）。"
+      ]
+    },
+    {
+      "id": "ea_09",
+      "unitCode": "5N2",
+      "unitLabel": "🍕 分數加減 (5N2)",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "question": "計算 4 1/6 - 1 3/4 （答案約至最簡）：",
+      "options": ["2 5/12", "3 7/12", "3 5/12", "2 7/12"],
+      "answer": "2 5/12",
+      "commonMistake": "3 7/12",
+      "mistakeFeedback": "通分後係 4 2/12 - 1 9/12 ，分子 2 唔夠減 9 唔可以掉轉減！向 4 借 1 變 3 14/12 ，再減 1 9/12 = 2 5/12 ！",
+      "hintSteps": [
+        "步驟 1：6 同 4 最小公倍數是 12： 4 2/12 - 1 9/12 。",
+        "步驟 2：向整數借 1 得 3 14/12 - 1 9/12 = 2 5/12 。"
+      ]
+    },
+    {
+      "id": "ea_10",
+      "unitCode": "5N2",
+      "unitLabel": "🍕 分數加減 (5N2)",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "question": "計算 3 3/8 - 1 1/2 + 2 1/4 ：",
+      "options": ["4 1/8", "1 1/8", "3 7/8", "4 3/8"],
+      "answer": "4 1/8",
+      "commonMistake": "1 1/8",
+      "mistakeFeedback": "加減混合要「由左至右」順序計！唔好先加後面！先計 3 3/8 - 1 4/8 = 1 7/8 ，再加 2 2/8 = 3 9/8 = 4 1/8 ！",
+      "hintSteps": [
+        "步驟 1：通分母為 8： 3 3/8 - 1 4/8 + 2 2/8 。",
+        "步驟 2：由左至右先減： 2 11/8 - 1 4/8 = 1 7/8 。",
+        "步驟 3：再加 2 2/8 = 3 9/8 = 4 1/8 。"
+      ]
+    },
+    {
+      "id": "ea_11",
+      "unitCode": "5M1",
+      "unitLabel": "📐 面積 (5M1)",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "parallelogram",
+        "baseText": "底 15 cm",
+        "heightText": "高 6 cm",
+        "slantText": "斜邊 11 cm"
+      },
+      "question": "一個平行四邊形的底是 15 cm，斜邊長 11 cm，對應的垂直高是 6 cm，它的面積是多少？",
+      "options": ["90 cm²", "165 cm²", "66 cm²", "45 cm²"],
+      "answer": "90 cm²",
+      "commonMistake": "165 cm²",
+      "mistakeFeedback": "平行四邊形面積係「底 × 垂直高」，唔好乘斜邊 11 cm！15 × 6 = 90 cm²！",
+      "hintSteps": [
+        "步驟 1：搵準互相垂直的底（15 cm）和高（6 cm）。",
+        "步驟 2：面積 ＝ 15 × 6 ＝ 90（cm²）。"
+      ]
+    },
+    {
+      "id": "ea_12",
+      "unitCode": "5M1",
+      "unitLabel": "📐 面積 (5M1)",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "obtuse_triangle",
+        "baseText": "底 12 m",
+        "heightText": "高 5 m",
+        "slantText": "斜邊 14 m"
+      },
+      "question": "觀察右圖鈍角三角形，底邊長 12 m，向底邊延長線所作的垂直高是 5 m，斜邊長 14 m，求三角形面積。",
+      "options": ["30 m²", "60 m²", "84 m²", "35 m²"],
+      "answer": "30 m²",
+      "commonMistake": "60 m²",
+      "mistakeFeedback": "鈍角三角形外高係 5 m，套用公式「底 × 高 ÷ 2」：12 × 5 = 60 之後一定要除以 2，得出 30 m²！",
+      "hintSteps": [
+        "步驟 1：取垂直高 5 m 與底 12 m。",
+        "步驟 2：面積 ＝ 12 × 5 ÷ 2 ＝ 30（m²）。"
+      ]
+    },
+    {
+      "id": "ea_13",
+      "unitCode": "5M1",
+      "unitLabel": "📐 面積 (5M1)",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "trapezoid",
+        "topText": "上底 6 cm",
+        "bottomText": "下底 14 cm",
+        "heightText": "高 8 cm"
+      },
+      "question": "一個梯形的上底是 6 cm，下底是 14 cm，高是 8 cm，它的面積是多少？",
+      "options": ["80 cm²", "160 cm²", "48 cm²", "112 cm²"],
+      "answer": "80 cm²",
+      "commonMistake": "160 cm²",
+      "mistakeFeedback": "梯形公式最後要記得「÷ 2」！(6 + 14) × 8 ÷ 2 = 20 × 8 ÷ 2 = 80 cm²！",
+      "hintSteps": [
+        "步驟 1：上底加下底 ＝ 6 + 14 ＝ 20（cm）。",
+        "步驟 2：20 × 8 ÷ 2 = 80（cm²）。"
+      ]
+    },
+    {
+      "id": "ea_14",
+      "unitCode": "5M1",
+      "unitLabel": "📐 面積 (5M1)",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "triangle",
+        "baseText": "底 ? cm",
+        "heightText": "高 9 cm",
+        "areaText": "面積 72 cm²"
+      },
+      "question": "一個三角形的面積是 72 cm²，它的高是 9 cm，底邊長多少 cm？",
+      "options": ["16 cm", "8 cm", "32 cm", "63 cm"],
+      "answer": "16 cm",
+      "commonMistake": "8 cm",
+      "mistakeFeedback": "三角形逆向求底要先把面積「× 2」還原！72 × 2 ÷ 9 = 144 ÷ 9 = 16 cm！",
+      "hintSteps": [
+        "步驟 1：面積先乘 2：72 × 2 = 144（cm²）。",
+        "步驟 2：再除以高：144 ÷ 9 = 16（cm）。"
+      ]
+    },
+    {
+      "id": "ea_15",
+      "unitCode": "5M1",
+      "unitLabel": "📐 面積 (5M1)",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "rect_minus_tri",
+        "rectW": 15,
+        "rectH": 8,
+        "triBase": 8,
+        "triHeight": 5
+      },
+      "question": "在一個長 15 m、闊 8 m 的長方形公園中央建造一個底 8 m、高 5 m 的三角形花圃，餘下公園地面面積是多少 m²？",
+      "options": ["100 m²", "80 m²", "120 m²", "140 m²"],
+      "answer": "100 m²",
+      "commonMistake": "80 m²",
+      "mistakeFeedback": "三角形花圃面積要「÷ 2」：8 × 5 ÷ 2 = 20 m²！所以 15 × 8 - 20 = 120 - 20 = 100 m²！",
+      "hintSteps": [
+        "步驟 1：長方形面積 ＝ 15 × 8 ＝ 120（m²）。",
+        "步驟 2：三角形花圃面積 ＝ 8 × 5 ÷ 2 ＝ 20（m²）。",
+        "步驟 3：餘下面積 ＝ 120 - 20 ＝ 100（m²）。"
+      ]
+    }
+  ]
+}

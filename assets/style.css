@@ -297,5 +297,37 @@ button {
   animation: drawCircleStroke 0.65s ease-out forwards;
 }
 
+/* -------------------------------------------------------------------------
+   小 BOSS 混合單元評估與 5 軸能力雷達圖樣式
+   ------------------------------------------------------------------------- */
+.boss-card-unlocked {
+  background: linear-gradient(135deg, #FFF7ED 0%, #FFFBEB 45%, #FEF2F2 100%);
+  border-color: #F97316;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.16), 0 10px 24px -6px rgba(234, 88, 12, 0.25);
+  cursor: pointer;
+}
+
+.boss-card-unlocked:hover {
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.32), 0 14px 28px -6px rgba(220, 38, 38, 0.28);
+}
+
+.boss-card-locked {
+  background: rgba(241, 245, 249, 0.78);
+  border-color: #CBD5E1;
+  opacity: 0.75;
+  filter: grayscale(0.4);
+  cursor: pointer;
+}
+
+.boss-enraged-glow {
+  box-shadow: 0 0 28px rgba(239, 68, 68, 0.65), inset 0 0 16px rgba(251, 146, 60, 0.35);
+  border-color: #EF4444 !important;
+}
+
+.radar-data-poly {
+  transition: all 0.5s ease-out;
+}
+
+
 
 

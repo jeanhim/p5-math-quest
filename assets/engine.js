@@ -167,14 +167,56 @@
     }
   ];
 
+  // 各冊混合單元小 BOSS 評估定義（當該冊 3 個核心單元均已解鎖時自動開放）
+  const BOOK_ASSESSMENTS = [
+    {
+      examId: "exam_sem1_a",
+      semester: "sem1_a",
+      semesterLabel: "上學期 A 冊",
+      title: "上學期 A 冊 · 小 BOSS 總評估",
+      subtitle: "多位數 × 5 ＋ 分數加減 × 5 ＋ 面積 × 5",
+      bossIcon: "🗿",
+      bossName: "上 A 冊知識巨像王"
+    },
+    {
+      examId: "exam_sem1_b",
+      semester: "sem1_b",
+      semesterLabel: "上學期 B 冊",
+      title: "上學期 B 冊 · 小 BOSS 總評估",
+      subtitle: "分數乘法 × 5 ＋ 代數初步 × 5 ＋ 複合棒形圖 × 5",
+      bossIcon: "🐉",
+      bossName: "上 B 冊魔法雙頭龍王"
+    },
+    {
+      examId: "exam_sem2_a",
+      semester: "sem2_a",
+      semesterLabel: "下學期 A 冊",
+      title: "下學期 A 冊 · 小 BOSS 總評估",
+      subtitle: "圓 × 5 ＋ 分數除法 × 5 ＋ 立體圖形 × 5",
+      bossIcon: "🧊",
+      bossName: "下 A 冊幾何守衛王"
+    },
+    {
+      examId: "exam_sem2_b",
+      semester: "sem2_b",
+      semesterLabel: "下學期 B 冊",
+      title: "下學期 B 冊 · 小 BOSS 總評估",
+      subtitle: "小數乘法 × 5 ＋ 體積 × 5 ＋ 簡易方程 × 5",
+      bossIcon: "⚖️",
+      bossName: "下 B 冊終極方程龍王"
+    }
+  ];
+
   let activeSemesterTab = "all";
 
   // 系統全域狀態
   let topicsData = [];
+  let examsData = [];
   let userSave = {
     stars: {},
     mistakes: [],
-    coins: 0
+    coins: 0,
+    assessments: {}
   };
 
   let soundEnabled = true;
@@ -188,6 +230,9 @@
     return {
       mode: "topic",
       topicId: null,
+      examId: null,
+      examConfig: null,
+      examRecords: [],
       questions: [],
       currentIndex: 0,
       firstTryCorrect: 0,
@@ -198,6 +243,7 @@
       monsterHp: 100,
       monsterMaxHp: 100,
       hasFailedCurrent: false,
+      hitCommonMistakeCurrent: false,
       hintsRevealed: 0,
       answeredCurrent: false,
       fiftyFiftyLeft: 2,
@@ -267,6 +313,26 @@
         topicsData = [];
       }
     }
+
+    // 載入冊別混合單元小 BOSS 評估卡帶
+    try {
+      const exRes = await fetch("data/exams_manifest.json", { cache: "no-store" });
+      if (!exRes.ok) throw new Error("exams_manifest HTTP " + exRes.status);
+      const exList = await exRes.json();
+      examsData = await Promise.all(
+        exList.map(async (path) => {
+          const r = await fetch(path, { cache: "no-store" });
+          if (!r.ok) throw new Error("無法載入 " + path);
+          return r.json();
+        })
+      );
+    } catch (err) {
+      if (Array.isArray(window.P5_EXAMS_FALLBACK) && window.P5_EXAMS_FALLBACK.length > 0) {
+        examsData = JSON.parse(JSON.stringify(window.P5_EXAMS_FALLBACK));
+      } else {
+        examsData = [];
+      }
+    }
   }
 
   // =========================================================================
@@ -287,6 +353,7 @@
           userSave.stars = parsed.stars && typeof parsed.stars === "object" ? parsed.stars : {};
           userSave.mistakes = Array.isArray(parsed.mistakes) ? parsed.mistakes : [];
           userSave.coins = Number(parsed.coins) || 0;
+          userSave.assessments = parsed.assessments && typeof parsed.assessments === "object" ? parsed.assessments : {};
         }
       }
     } catch (e) {
@@ -654,6 +721,81 @@
     const countLabel = document.getElementById("mistakeCountLabel");
     countLabel.textContent = `${validMistakes.length} 隻怪獸待復仇`;
     clinicBtn.classList.toggle("opacity-60", validMistakes.length === 0);
+
+    renderAssessmentCards();
+  }
+
+  function isSemesterReadyForAssessment(semester) {
+    const coreUnits = CURRICULUM_ROADMAP.filter((u) => !u.isBonus && u.semester === semester);
+    return coreUnits.length > 0 && coreUnits.every((u) => u.status === "unlocked");
+  }
+
+  function renderAssessmentCards() {
+    const grid = document.getElementById("assessmentCardsGrid");
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    const visibleExams =
+      activeSemesterTab === "all"
+        ? BOOK_ASSESSMENTS
+        : BOOK_ASSESSMENTS.filter((e) => e.semester === activeSemesterTab);
+
+    visibleExams.forEach((meta) => {
+      const hasExamData = examsData.some((e) => e.examId === meta.examId);
+      const isUnlocked = isSemesterReadyForAssessment(meta.semester) && hasExamData;
+      const saved = (userSave.assessments && userSave.assessments[meta.examId]) || null;
+
+      const card = document.createElement("div");
+      card.className = `game-card rounded-3xl p-5 sm:p-6 border-2 flex flex-col justify-between transition ${
+        isUnlocked ? "boss-card-unlocked" : "locked boss-card-locked"
+      }`;
+
+      card.onclick = () => {
+        if (isUnlocked) {
+          startBookAssessment(meta.examId);
+        } else {
+          showToast("🔒 待本冊全部 3 個核心單元開放後，就會解鎖呢隻守護小 BOSS！");
+        }
+      };
+
+      const bestBadge =
+        saved && typeof saved.bestScore === "number"
+          ? `<span class="px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-black">最高 ${saved.bestScore} / 100 分</span>`
+          : `<span class="px-2.5 py-1 rounded-full bg-orange-100 border border-orange-300 text-orange-800 text-xs font-black">尚未挑戰</span>`;
+
+      card.innerHTML = `
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-13 h-13 rounded-2xl ${isUnlocked ? "bg-orange-100 border border-orange-300" : "bg-slate-200"} flex items-center justify-center text-3xl shrink-0">
+              ${meta.bossIcon}
+            </div>
+            <div>
+              <div class="text-[11px] font-black text-orange-700">${escapeHtml(meta.semesterLabel)} · 15 題綜合考驗</div>
+              <h4 class="text-base sm:text-lg font-black text-slate-900 leading-snug">${escapeHtml(meta.title)}</h4>
+              <p class="text-xs font-bold text-slate-500 mt-0.5">${escapeHtml(meta.subtitle)}</p>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-black shrink-0 ${
+            isUnlocked ? "bg-rose-500 text-white" : "bg-slate-200 text-slate-600"
+          }">
+            ${isUnlocked ? "👑 小 BOSS" : "🔒 鎖定中"}
+          </span>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-orange-200/70 flex items-center justify-between gap-2">
+          ${
+            isUnlocked
+              ? `${bestBadge}
+                 <button type="button" onclick="event.stopPropagation(); startBookAssessment('${meta.examId}')"
+                   class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-600 hover:from-orange-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm btn-3d">
+                   ⚔️ 挑戰 ${escapeHtml(meta.bossName)}
+                 </button>`
+              : `<span class="text-xs font-bold text-slate-500">完成本冊 3 個核心單元開放後解鎖</span>`
+          }
+        </div>
+      `;
+      grid.appendChild(card);
+    });
   }
 
   function getValidMistakeQuestions() {
@@ -773,6 +915,42 @@
     startQuizSession("clinic", firstTopic ? firstTopic.topicId : null, JSON.parse(JSON.stringify(mistakeQs)));
   }
 
+  function startBookAssessment(examId) {
+    const exam = examsData.find((e) => e.examId === examId);
+    if (!exam || !Array.isArray(exam.questions) || exam.questions.length === 0) {
+      showToast("⚠️ 找不到此冊評估題庫，請稍後再試！");
+      return;
+    }
+    const boss = exam.boss || { type: "golem", name: "冊別守護小 BOSS", maxHp: 1500 };
+    currentSession = createEmptySession();
+    currentSession.mode = "assessment";
+    currentSession.examId = exam.examId;
+    currentSession.examConfig = exam;
+    currentSession.examRecords = [];
+    currentSession.questions = JSON.parse(JSON.stringify(exam.questions));
+    currentSession.monsterMaxHp = Number(boss.maxHp) || 1500;
+    currentSession.monsterHp = currentSession.monsterMaxHp;
+    currentSession.questionStartTime = Date.now();
+
+    const rank = getCurrentHeroRank();
+    document.getElementById("battleHeroIcon").textContent = rank.icon;
+
+    document.getElementById("hubView").classList.add("hidden");
+    document.getElementById("resultView").classList.add("hidden");
+    const assessView = document.getElementById("assessmentResultView");
+    if (assessView) assessView.classList.add("hidden");
+    document.getElementById("quizView").classList.remove("hidden");
+
+    updateBattleHud();
+    renderCurrentQuestion();
+  }
+
+  function retryCurrentAssessment() {
+    if (currentSession.examId) {
+      startBookAssessment(currentSession.examId);
+    }
+  }
+
   // =========================================================================
   // 8. 戰鬥關卡啟動與狀態更新
   // =========================================================================
@@ -788,6 +966,8 @@
 
     document.getElementById("hubView").classList.add("hidden");
     document.getElementById("resultView").classList.add("hidden");
+    const assessView = document.getElementById("assessmentResultView");
+    if (assessView) assessView.classList.add("hidden");
     document.getElementById("quizView").classList.remove("hidden");
 
     updateBattleHud();
@@ -799,12 +979,16 @@
     document.getElementById("heroHpBar").style.width = `${currentSession.heroHp}%`;
     document.getElementById("shieldStatusTag").classList.toggle("hidden", !currentSession.shieldActive);
 
+    const isAssessment = currentSession.mode === "assessment";
     const ffBtn = document.getElementById("fiftyFiftyBtn");
+    const shBtn = document.getElementById("shieldBtn");
+    ffBtn.classList.toggle("hidden", isAssessment);
+    shBtn.classList.toggle("hidden", isAssessment);
+
     document.getElementById("fiftyFiftyText").textContent = `透視鏡 (剩 ${currentSession.fiftyFiftyLeft} 次)`;
     ffBtn.disabled = currentSession.fiftyFiftyLeft <= 0 || currentSession.answeredCurrent;
     ffBtn.classList.toggle("opacity-50", ffBtn.disabled);
 
-    const shBtn = document.getElementById("shieldBtn");
     document.getElementById("shieldBtnText").textContent = currentSession.shieldActive
       ? "🛡️ 護盾已啟動"
       : `魔法護盾 (剩 ${currentSession.shieldsLeft} 次)`;
@@ -862,6 +1046,7 @@
     const lvl = q.level || 1;
 
     currentSession.hasFailedCurrent = false;
+    currentSession.hitCommonMistakeCurrent = false;
     currentSession.hintsRevealed = 0;
     currentSession.answeredCurrent = false;
     currentSession.selectedBubbleKey = null;
@@ -888,24 +1073,60 @@
     currentSession.compassDrawn = false;
     currentSession.compassSolved = false;
 
+    const isAssessment = currentSession.mode === "assessment";
+
     // 頂部標籤與難度等級
     document.getElementById("quizLevelBadge").textContent =
-      currentSession.mode === "clinic" ? "🩺 錯題復仇戰" : `第 ${idx + 1} 關`;
+      currentSession.mode === "clinic"
+        ? "🩺 錯題復仇戰"
+        : isAssessment
+        ? `👑 小 BOSS 總評估 (${idx + 1}/${total})`
+        : `第 ${idx + 1} 關`;
     document.getElementById("qNumberTag").textContent = `WAVE ${idx + 1} / ${total}`;
 
     const diffBadge = document.getElementById("questionDifficultyBadge");
     if (diffBadge) {
       const label = q.levelLabel || (lvl === 1 ? "Level 1（熱身）" : lvl === 2 ? "Level 2（核心）" : "Level 3（挑戰）");
       diffBadge.textContent = label;
-      diffBadge.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-black mb-2 level-pill-${lvl}`;
+      diffBadge.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-black level-pill-${lvl}`;
     }
 
-    const monster = q.monster || { type: "slime", name: "數學小怪獸", taunt: "「接招吧！」" };
-    currentSession.monsterMaxHp = Number(monster.maxHp) > 0 ? Number(monster.maxHp) : 100;
-    currentSession.monsterHp = currentSession.monsterMaxHp;
+    const unitBadge = document.getElementById("examUnitBadge");
+    if (unitBadge) {
+      if (isAssessment && q.unitLabel) {
+        unitBadge.textContent = q.unitLabel;
+        unitBadge.classList.remove("hidden");
+      } else {
+        unitBadge.classList.add("hidden");
+      }
+    }
+
+    const bossBadge = document.getElementById("bossPhaseBadge");
+    const arenaEl = document.getElementById("battleArena");
+    const monster = isAssessment
+      ? (currentSession.examConfig && currentSession.examConfig.boss) || { type: "golem", name: "守護小 BOSS", taunt: "「全力以赴！」" }
+      : q.monster || { type: "slime", name: "數學小怪獸", taunt: "「接招吧！」" };
+
+    if (isAssessment) {
+      const isEnraged = currentSession.monsterHp <= currentSession.monsterMaxHp / 2;
+      if (bossBadge) {
+        bossBadge.classList.remove("hidden");
+        bossBadge.textContent = isEnraged ? "🔥 小 BOSS 狂暴形態！" : "👑 全冊守護小 BOSS";
+      }
+      if (arenaEl) arenaEl.classList.toggle("boss-enraged-glow", isEnraged);
+      document.getElementById("monsterTaunt").innerHTML = formatMathHTML(
+        isEnraged && monster.enragedTaunt ? monster.enragedTaunt : monster.taunt
+      );
+    } else {
+      currentSession.monsterMaxHp = Number(monster.maxHp) > 0 ? Number(monster.maxHp) : 100;
+      currentSession.monsterHp = currentSession.monsterMaxHp;
+      if (bossBadge) bossBadge.classList.add("hidden");
+      if (arenaEl) arenaEl.classList.remove("boss-enraged-glow");
+      document.getElementById("monsterTaunt").innerHTML = formatMathHTML(monster.taunt);
+    }
+
     document.getElementById("monsterSprite").innerHTML = getMonsterVisualHTML(monster.type, false);
     document.getElementById("monsterName").textContent = monster.name;
-    document.getElementById("monsterTaunt").innerHTML = formatMathHTML(monster.taunt);
     updateMonsterHpUI(monster.type);
     document.getElementById("damageOverlay").innerHTML = "";
 
@@ -2614,29 +2835,56 @@
       saveProgress();
       document.getElementById("headerCoins").textContent = userSave.coins;
 
-      const monsterType = (q.monster && q.monster.type) || "slime";
-      const damage = currentSession.monsterMaxHp || 100;
-      applyMonsterDamage(damage, monsterType);
+      const isAssessment = currentSession.mode === "assessment";
+      const bossType = isAssessment && currentSession.examConfig && currentSession.examConfig.boss
+        ? currentSession.examConfig.boss.type
+        : (q.monster && q.monster.type) || "slime";
+      const damage = isAssessment
+        ? Math.ceil((currentSession.monsterMaxHp || 1500) / Math.max(1, currentSession.questions.length))
+        : currentSession.monsterMaxHp || 100;
+
+      applyMonsterDamage(damage, bossType);
+
+      if (isAssessment) {
+        currentSession.examRecords.push({
+          id: q.id,
+          unitCode: q.unitCode || "",
+          unitLabel: q.unitLabel || "",
+          question: q.question,
+          answer: q.answer,
+          usedHint: currentSession.hintsRevealed > 0,
+          failedBefore: currentSession.hasFailedCurrent,
+          hitCommonMistake: currentSession.hitCommonMistakeCurrent,
+          mistakeFeedback: q.mistakeFeedback || ""
+        });
+      }
 
       const dmgOverlay = document.getElementById("damageOverlay");
       dmgOverlay.innerHTML = `<div class="damage-floater text-2xl sm:text-3xl font-black text-amber-300 drop-shadow-md">-${damage} HP! (+${earnedCoins}🪙)</div>`;
 
       feedbackBox.className = "mt-5 rounded-2xl p-4 sm:p-5 border-2 bg-emerald-50 border-emerald-300 text-emerald-950 animate-pop";
       fbIcon.textContent = "💥";
-      fbTitle.textContent = `漂亮一擊！討伐成功！（獲得 +${earnedCoins} 金幣）`;
+      fbTitle.textContent = isAssessment
+        ? `命中要害！小 BOSS 受到 -${damage} HP 傷害！（+${earnedCoins} 金幣）`
+        : `漂亮一擊！討伐成功！（獲得 +${earnedCoins} 金幣）`;
       fbBody.innerHTML = q.hintSteps && q.hintSteps.length > 0
         ? formatMathHTML(q.hintSteps[q.hintSteps.length - 1])
         : "完美命中弱點！繼續向前推進！";
 
       const nextBtn = document.getElementById("nextBtn");
       const isLast = currentSession.currentIndex === currentSession.questions.length - 1;
-      document.getElementById("nextBtnText").textContent = isLast ? "領取討伐戰利品" : "追擊下一隻怪獸";
+      document.getElementById("nextBtnText").textContent = isLast
+        ? (isAssessment ? "查看雷達圖診斷報告" : "領取討伐戰利品")
+        : (isAssessment ? "繼續攻擊小 BOSS" : "追擊下一隻怪獸");
       nextBtn.classList.remove("hidden");
 
       updateBattleHud();
     } else {
       currentSession.hasFailedCurrent = true;
       currentSession.combo = 0;
+      if (q.commonMistake && normSelected === normalizeAnswer(q.commonMistake)) {
+        currentSession.hitCommonMistakeCurrent = true;
+      }
 
       if (!userSave.mistakes.includes(q.id)) {
         userSave.mistakes.push(q.id);
@@ -2733,14 +2981,217 @@
     if (currentSession.currentIndex < currentSession.questions.length - 1) {
       currentSession.currentIndex++;
       renderCurrentQuestion();
+    } else if (currentSession.mode === "assessment") {
+      finishAssessmentSession();
     } else {
       finishQuizSession();
     }
   }
 
   // =========================================================================
-  // 11. 關卡結算與返回大廳
+  // 11. 關卡結算、小 BOSS 雷達圖診斷報告 & 返回大廳
   // =========================================================================
+  function finishAssessmentSession() {
+    if (speedTimerInterval) clearInterval(speedTimerInterval);
+    playTone("win");
+
+    document.getElementById("quizView").classList.add("hidden");
+    document.getElementById("assessmentResultView").classList.remove("hidden");
+
+    const exam = currentSession.examConfig || { title: "單元評估", units: [] };
+    const records = currentSession.examRecords || [];
+    const total = Math.max(1, records.length);
+
+    function scoreRecord(rec) {
+      if (!rec.failedBefore && !rec.usedHint) return 1.0;
+      if (!rec.failedBefore && rec.usedHint) return 0.7;
+      if (rec.failedBefore && !rec.usedHint) return 0.35;
+      return 0.2;
+    }
+
+    const totalAdj = records.reduce((s, r) => s + scoreRecord(r), 0);
+    const overallScore = Math.round((totalAdj / total) * 100);
+    const rawFirstTry = records.filter((r) => !r.failedBefore).length;
+    const rawPct = Math.round((rawFirstTry / total) * 100);
+    const independentCount = records.filter((r) => !r.failedBefore && !r.usedHint).length;
+    const hintUsedCount = records.filter((r) => r.usedHint).length;
+    const noHintCount = records.filter((r) => !r.usedHint).length;
+    const trapAvoidCount = records.filter((r) => !r.hitCommonMistake).length;
+
+    const unitStats = (exam.units || []).map((u) => {
+      const uRecs = records.filter((r) => r.unitCode === u.code);
+      const avg = uRecs.length > 0 ? uRecs.reduce((s, r) => s + scoreRecord(r), 0) / uRecs.length : 0;
+      const pct = Math.round(avg * 100);
+      const uHints = uRecs.filter((r) => r.usedHint).length;
+      const uFails = uRecs.filter((r) => r.failedBefore).length;
+      return { ...u, pct, count: uRecs.length, hints: uHints, fails: uFails };
+    });
+
+    const independencePct = Math.round((noHintCount / total) * 100);
+    const alertnessPct = Math.round((trapAvoidCount / total) * 100);
+
+    const radarAxes = [
+      ...unitStats.map((u) => ({ label: u.name, value: u.pct })),
+      { label: "獨立解題力", value: independencePct },
+      { label: "防伏警覺力", value: alertnessPct }
+    ];
+
+    document.getElementById("examReportTitle").textContent = `${exam.semesterLabel || ""} · 能力診斷雷達圖報告`;
+    document.getElementById("examGradeBadge").textContent =
+      overallScore >= 85 ? "🏆 S 級數學大師" : overallScore >= 65 ? "⭐ A 級穩健勇者" : "💪 潛力見習勇者（建議重點重溫）";
+    document.getElementById("examAdjustedScore").textContent = `${overallScore} / 100`;
+    document.getElementById("examIndependentCount").textContent = `${independentCount} / ${records.length}`;
+    document.getElementById("examHintUsedCount").textContent = `${hintUsedCount} 題`;
+    document.getElementById("examCoinsEarned").textContent = `+${currentSession.sessionCoins} 🪙`;
+
+    document.getElementById("radarChartWrap").innerHTML = renderRadarChartSVG(radarAxes);
+
+    // 強弱項排序與學習建議
+    const sortedUnits = [...unitStats].sort((a, b) => b.pct - a.pct);
+    const strongest = sortedUnits[0];
+    const weakest = sortedUnits[sortedUnits.length - 1];
+
+    const strengthsBox = document.getElementById("strengthsBox");
+    const strongUnits = unitStats.filter((u) => u.pct >= 80);
+    strengthsBox.innerHTML = `
+      <div class="font-black text-emerald-900 text-sm sm:text-base">🌟 學習強項</div>
+      ${
+        strongUnits.length > 0
+          ? `<p class="text-xs sm:text-sm font-bold text-emerald-950 leading-relaxed">
+               你在 ${strongUnits.map((u) => `<strong>《${escapeHtml(u.name)}》(${u.pct}%)</strong>`).join("、")} 表現非常出色！
+               ${alertnessPct >= 85 ? "同時你對題目陷阱警覺性極高！" : ""}
+             </p>`
+          : `<p class="text-xs sm:text-sm font-bold text-emerald-950 leading-relaxed">
+               相對最好單元為 <strong>《${escapeHtml(strongest ? strongest.name : "")}》(${strongest ? strongest.pct : 0}%)</strong>，繼續保持每題先睇清題目關鍵字！
+             </p>`
+      }
+    `;
+
+    const weaknessesBox = document.getElementById("weaknessesBox");
+    const weakUnits = unitStats.filter((u) => u.pct < 80);
+    const targetWeak = weakUnits.length > 0 ? weakest : null;
+    weaknessesBox.innerHTML = `
+      <div class="font-black text-rose-900 text-sm sm:text-base">🔧 待加強之處與學習建議</div>
+      ${
+        targetWeak
+          ? `<p class="text-xs sm:text-sm font-bold text-rose-950 leading-relaxed">
+               最需優先鞏固：<strong>《${escapeHtml(targetWeak.name)}》(${targetWeak.pct}%)</strong>（曾錯 ${targetWeak.fails} 題、提示 ${targetWeak.hints} 題）。<br/>
+               👉 ${escapeHtml(targetWeak.advice)}
+             </p>
+             <div class="pt-1 flex flex-wrap gap-2">
+               <button type="button" onclick="openCheatSheetForTopic('${escapeHtml(targetWeak.topicId)}', true)"
+                 class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 font-black text-xs transition">
+                 📖 重溫《${escapeHtml(targetWeak.name)}》秘笈
+               </button>
+             </div>`
+          : `<p class="text-xs sm:text-sm font-bold text-rose-950 leading-relaxed">
+               太棒了！全部 3 個單元均達 80% 以上高水準！建議偶爾到「🩺 錯題急症室」或再挑戰一次零提示衝擊 100 分！
+             </p>`
+      }
+    `;
+
+    document.getElementById("hintAdjustmentBox").innerHTML = `
+      <div class="font-black text-sky-900 text-sm sm:text-base">💡 精靈提示調節分析</div>
+      <p class="text-xs sm:text-sm font-bold text-sky-950 leading-relaxed">
+        首次答對率為 <strong>${rawPct}%</strong>；本次共於 <strong>${hintUsedCount}</strong> 題開啟「精靈提示」（獨立解題力 ${independencePct}%），經調節後綜合能力分為 <strong>${overallScore} / 100</strong>。
+      </p>
+    `;
+
+    // 15 題逐題檢討清單
+    document.getElementById("examReviewList").innerHTML = records
+      .map((r, i) => {
+        const badge = !r.failedBefore && !r.usedHint
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">✅ 獨立秒殺</span>`
+          : !r.failedBefore && r.usedHint
+          ? `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-black">💡 提示輔助</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-black">⚠️ 曾答錯</span>`;
+        return `
+          <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-black text-slate-700">第 ${i + 1} 題 · ${escapeHtml(r.unitLabel)}</span>
+              ${badge}
+            </div>
+            <div class="text-xs font-bold text-slate-600">正解：${formatMathHTML(r.answer)}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    // 儲存最高分紀錄（向下相容）
+    if (!userSave.assessments || typeof userSave.assessments !== "object") {
+      userSave.assessments = {};
+    }
+    const prevBest = (userSave.assessments[exam.examId] && userSave.assessments[exam.examId].bestScore) || 0;
+    if (overallScore >= prevBest) {
+      userSave.assessments[exam.examId] = {
+        bestScore: overallScore,
+        lastUpdated: new Date().toISOString()
+      };
+      saveProgress();
+    }
+  }
+
+  function renderRadarChartSVG(axes) {
+    const cx = 175;
+    const cy = 155;
+    const maxR = 92;
+    const n = axes.length;
+
+    const getPoint = (idx, ratio) => {
+      const angle = (Math.PI * 2 * idx) / n - Math.PI / 2;
+      return {
+        x: cx + maxR * ratio * Math.cos(angle),
+        y: cy + maxR * ratio * Math.sin(angle),
+        angle
+      };
+    };
+
+    const rings = [0.2, 0.4, 0.6, 0.8, 1.0]
+      .map((r) => {
+        const pts = axes.map((_, i) => {
+          const p = getPoint(i, r);
+          return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+        }).join(" ");
+        return `<polygon points="${pts}" fill="none" stroke="#CBD5E1" stroke-width="${r === 1 ? 2 : 1}" />`;
+      })
+      .join("");
+
+    const spokes = axes
+      .map((_, i) => {
+        const p = getPoint(i, 1);
+        return `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="#CBD5E1" stroke-width="1.2" />`;
+      })
+      .join("");
+
+    const dataPts = axes
+      .map((ax, i) => {
+        const p = getPoint(i, Math.max(0.08, Math.min(1, ax.value / 100)));
+        return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+      })
+      .join(" ");
+
+    const dotsAndLabels = axes
+      .map((ax, i) => {
+        const p = getPoint(i, Math.max(0.08, Math.min(1, ax.value / 100)));
+        const lp = getPoint(i, 1.26);
+        const anchor = Math.abs(lp.x - cx) < 12 ? "middle" : lp.x > cx ? "start" : "end";
+        return `
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#4F46E5" stroke="#FFF" stroke-width="2" />
+          <text x="${lp.x.toFixed(1)}" y="${(lp.y - 4).toFixed(1)}" text-anchor="${anchor}" font-size="11.5" font-weight="900" fill="#1E293B">${escapeHtml(ax.label)}</text>
+          <text x="${lp.x.toFixed(1)}" y="${(lp.y + 11).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="900" fill="#4F46E5">${ax.value}%</text>
+        `;
+      })
+      .join("");
+
+    return `
+      <svg viewBox="0 0 350 310" class="w-full max-w-sm h-auto">
+        ${rings}
+        ${spokes}
+        <polygon points="${dataPts}" class="radar-data-poly" fill="rgba(99, 102, 241, 0.28)" stroke="#4F46E5" stroke-width="3" stroke-linejoin="round" />
+        ${dotsAndLabels}
+      </svg>
+    `;
+  }
   function finishQuizSession() {
     if (speedTimerInterval) clearInterval(speedTimerInterval);
     playTone("win");
@@ -2801,6 +3252,8 @@
     if (speedTimerInterval) clearInterval(speedTimerInterval);
     document.getElementById("quizView").classList.add("hidden");
     document.getElementById("resultView").classList.add("hidden");
+    const assessView = document.getElementById("assessmentResultView");
+    if (assessView) assessView.classList.add("hidden");
     document.getElementById("hubView").classList.remove("hidden");
     renderHub();
   }
@@ -2865,7 +3318,7 @@
   }
 
   function resetStudentProgress() {
-    userSave = { stars: {}, mistakes: [], coins: 0 };
+    userSave = { stars: {}, mistakes: [], coins: 0, assessments: {} };
     saveProgress();
     closeTeacherModal();
     goHome();
@@ -2892,6 +3345,7 @@
       stars: userSave.stars || {},
       coins: Number(userSave.coins) || 0,
       mistakes: Array.isArray(userSave.mistakes) ? userSave.mistakes : [],
+      assessments: userSave.assessments && typeof userSave.assessments === "object" ? userSave.assessments : {},
       items: {
         fiftyFiftyPerRun: 2,
         shieldsPerRun: 1
@@ -2984,7 +3438,8 @@
       const normalized = {
         stars: parsed.stars,
         coins: Math.max(0, Math.floor(parsed.coins)),
-        mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : []
+        mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : [],
+        assessments: parsed.assessments && typeof parsed.assessments === "object" ? parsed.assessments : {}
       };
 
       const decodedStars = Object.values(normalized.stars).reduce((sum, n) => sum + (Number(n) || 0), 0);
@@ -3005,7 +3460,8 @@
     userSave = {
       stars: pendingRestoreData.stars,
       coins: pendingRestoreData.coins,
-      mistakes: pendingRestoreData.mistakes
+      mistakes: pendingRestoreData.mistakes,
+      assessments: pendingRestoreData.assessments || {}
     };
     saveProgress();
     pendingRestoreData = null;
@@ -3030,6 +3486,8 @@
   window.closeCheatSheetModal = closeCheatSheetModal;
   window.downloadCuteNoteImage = downloadCuteNoteImage;
   window.confirmStartQuiz = confirmStartQuiz;
+  window.startBookAssessment = startBookAssessment;
+  window.retryCurrentAssessment = retryCurrentAssessment;
   window.startMistakeClinic = startMistakeClinic;
   window.toggleGridPaint = toggleGridPaint;
   window.pickCommonDenominator = pickCommonDenominator;
