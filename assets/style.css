@@ -575,7 +575,8 @@ button {
   .hero-lunge, .monster-lunge, .monster-hit-flash, .hero-hit-flash,
   .monster-ko, .fx-projectile, .fx-projectile-fever, .fx-projectile-enemy,
   .fx-spark, .fx-combo-banner, .fx-boss-enrage-wave, .scanner-sweep,
-  .option-eliminated, .hero-shield-dome, .fx-shield-block, .fx-fairy-fly, .hint-glow-pop {
+  .option-eliminated, .hero-shield-dome, .fx-shield-block, .fx-fairy-fly,
+  .hint-glow-pop, .mg-gear-spin {
     animation-duration: 0.01ms !important;
   }
 }
@@ -600,6 +601,38 @@ button {
 .mg-scale-bar-fill {
   transition: width 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+
+/* 代數小遊戲：齒輪轉動、天平傾斜與積木觸控 */
+@keyframes gearSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.mg-gear-spin {
+  animation: gearSpin 2.4s linear infinite;
+}
+
+.mg-scale-beam {
+  transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: center bottom;
+}
+
+.mg-scale-beam.tilt-left {
+  transform: rotate(-7deg);
+}
+
+.mg-scale-beam.tilt-right {
+  transform: rotate(7deg);
+}
+
+.mg-scale-beam.tilt-even {
+  transform: rotate(0deg);
+}
+
+.mg-alg-token {
+  min-height: 52px;
+}
+
 
 
 
