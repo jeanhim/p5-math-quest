@@ -54,15 +54,18 @@
 - **嚴禁重置進度：** 所有更新必須向下相容現有 `localStorage` 鍵名（`p5_math_quest_rpg_v3`）與資料結構，嚴禁在初始化或改版時重置學生的星數、金幣與錯題紀錄。
 - **固定識別碼原則：** 已啟用的 `topicId` 與題目 `id` 不得隨意更改，確保跨版本及跨裝置「進度備份碼（`P5MQ-...`）」可永久準確還原。
 
-## 7. 雙設計師分工與檔案擁有權規範
-為確保香港小五數學教學準確度與 iPad／桌面遊戲互動品質，新單元開發採取以下雙角色分工：
+## 7. 三設計師分工與檔案擁有權規範
+為確保香港小五數學教學準確度、iPad／桌面遊戲互動品質，以及可持續擴充各課題獨立互動小遊戲，專案採取以下**三角色分工**：
 - **數學內容設計師（Math Content Designer）：**
-  - **負責檔案：** `data/topic_XX_*.json`、`data/manifest.json`。
-  - **職責：** 依香港小五課程標準編寫題目（Level 1 熱身、Level 2 核心、Level 3 挑戰）、使用地道香港繁體中文、遵守 `docs/CARTRIDGE_SCHEMA.md` 分數與互動欄位合約、確保 `answer` 與 `commonMistake` 必存在於 `options` 內，並完成獨立數學驗算。
+  - **負責檔案：** `data/topic_XX_*.json`、`data/exam_*.json`、`data/manifest.json`、`data/exams_manifest.json`。
+  - **職責：** 依香港小五課程標準編寫主線練習與總評估題目（Level 1 熱身、Level 2 核心、Level 3 挑戰）、使用地道香港繁體中文、遵守 `docs/CARTRIDGE_SCHEMA.md` 分數與互動欄位合約、確保 `answer` 與 `commonMistake` 必存在於 `options` 內，並完成獨立數學驗算。
 - **遊戲介面設計師（Game UI Designer）：**
   - **負責檔案：** `index.html`、`assets/style.css`、`assets/engine.js`。
-  - **職責：** 實作各類 `mechanic` 與 `visual` SVG 互動元件、維持直式分數排版與 iPad 觸控熱區尺寸、更新路線圖解鎖與怪獸戰鬥動畫，並嚴格保護 `localStorage` 存檔結構與既有卡帶向下相容。
-- **協作原則：** 任何新課題若需引入新互動機制，須先於 `docs/CARTRIDGE_SCHEMA.md` 鎖定 JSON 欄位合約，再平行交付實作並以 Playwright iPad E2E 驗收。
+  - **職責：** 維護主選單大廳、RPG 戰鬥與 VFX 引擎、雷達圖評估頁、`localStorage`（`p5_math_quest_rpg_v3`）與 `P5MQ-` 進度碼相容性，並提供共用的「數學遊樂場」外殼框架（雙入口按鈕、探索／60 秒限時模式切換、計時與連擊 HUD、金幣與存檔 API 橋接）。
+- **互動小遊戲設計師（Mini-Game Designer）：**
+  - **負責檔案：** `minigames/registry.js`、`minigames/mg_*.js`、`docs/MINIGAME_SCHEMA.md`。
+  - **職責：** 針對特定 `topicId` 設計並實作具象操作小遊戲（參考 Matific 教具操作風格與雙模式題目生成）、遵守 `docs/MINIGAME_SCHEMA.md` 外掛合約、所有分數一律透過 `ctx.formatMathHTML()` 顯示直式分數、確保 iPad 觸控熱區尺寸，並絕不直接改寫 `localStorage`。
+- **協作原則：** 任何新課題若需引入新題庫互動機制，須先於 `docs/CARTRIDGE_SCHEMA.md` 鎖定欄位合約；若需新增課題互動小遊戲，只需依 `docs/MINIGAME_SCHEMA.md` 新增 `minigames/mg_*.js` 並向 `P5MiniGames` 註冊，最後均以 Playwright iPad E2E 驗收。
 
 
 

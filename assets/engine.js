@@ -216,7 +216,8 @@
     stars: {},
     mistakes: [],
     coins: 0,
-    assessments: {}
+    assessments: {},
+    minigames: {}
   };
 
   let soundEnabled = true;
@@ -355,6 +356,7 @@
           userSave.mistakes = Array.isArray(parsed.mistakes) ? parsed.mistakes : [];
           userSave.coins = Number(parsed.coins) || 0;
           userSave.assessments = parsed.assessments && typeof parsed.assessments === "object" ? parsed.assessments : {};
+          userSave.minigames = parsed.minigames && typeof parsed.minigames === "object" ? parsed.minigames : {};
         }
       }
     } catch (e) {
@@ -705,6 +707,22 @@
              🔒 籌備中
            </span>`;
 
+      const unitGames =
+        isUnlocked && unit.topicId && window.P5MiniGames
+          ? window.P5MiniGames.getTopicGames(unit.topicId)
+          : [];
+      const clearedMiniCount = unitGames.filter(
+        (g) => userSave.minigames && userSave.minigames[g.gameId] && userSave.minigames[g.gameId].exploreCleared
+      ).length;
+      const miniGameRowHtml =
+        unitGames.length > 0
+          ? `<button type="button" onclick="event.stopPropagation(); openMiniGameHub('${unit.topicId}')"
+               class="mt-2 w-full py-2.5 px-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-300 text-emerald-900 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+               <span>🎮</span>
+               <span>數學遊樂場（${unitGames.length} 款小遊戲 · ${clearedMiniCount}/${unitGames.length} 通關）</span>
+             </button>`
+          : "";
+
       card.innerHTML = `
         <div>
           <div class="flex items-start justify-between gap-2 mb-3">
@@ -740,7 +758,8 @@
                      class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-sm sm:text-base btn-3d">
                      ⚔️ 進入副本
                    </button>
-                 </div>`
+                 </div>
+                 ${miniGameRowHtml}`
               : `<div class="flex items-center justify-between text-xs font-bold text-slate-500">
                    <span>${unit.isBonus ? "隱藏彩蛋關卡" : "即將解鎖"}</span>
                    <span class="text-slate-400">點擊查看進度 💬</span>
@@ -902,6 +921,12 @@
       : "";
 
     cardsContainer.innerHTML = cardsHtml + imgBlock;
+
+    const csMgBtn = document.getElementById("csMiniGameBtn");
+    if (csMgBtn) {
+      const hasGames = !!(window.P5MiniGames && window.P5MiniGames.hasTopicGames(topic.topicId));
+      csMgBtn.classList.toggle("hidden", !hasGames);
+    }
 
     const btn = document.getElementById("csStartBtn");
     if (previewOnly) {
@@ -3487,12 +3512,247 @@
     }
   }
 
+  function unmountActiveMiniGame() {
+    if (activeMiniGame && typeof activeMiniGame.unmount === "function") {
+      try {
+        activeMiniGame.unmount();
+      } catch (e) {
+        console.warn("MiniGame unmount warn:", e);
+      }
+    }
+    activeMiniGame = null;
+  }
+
+  let activeMiniGameTopicId = null;
+  let activeMiniGameMode = "explore";
+  let activeMiniGame = null;
+  let activeMiniGameId = null;
+
+  function openMiniGameHub(topicId) {
+    unmountActiveMiniGame();
+    if (speedTimerInterval) clearInterval(speedTimerInterval);
+
+    const games = window.P5MiniGames ? window.P5MiniGames.getTopicGames(topicId) : [];
+    if (games.length === 0) {
+      showToast("此課題的互動小遊戲即將推出！");
+      return;
+    }
+
+    activeMiniGameTopicId = topicId;
+    const roadmapMeta = CURRICULUM_ROADMAP.find((u) => u.topicId === topicId);
+    document.getElementById("mgHubTitle").textContent = `${roadmapMeta ? roadmapMeta.unitTitle : "數學課題"} · 數學遊樂場`;
+    document.getElementById("mgHubSubtitle").textContent =
+      "透過 Matific 式具象教具同數感小遊戲熱身，再挑戰怪獸副本更加得心應手！";
+
+    document.getElementById("hubView").classList.add("hidden");
+    document.getElementById("quizView").classList.add("hidden");
+    document.getElementById("resultView").classList.add("hidden");
+    const assessView = document.getElementById("assessmentResultView");
+    if (assessView) assessView.classList.add("hidden");
+    document.getElementById("miniGamePlayView").classList.add("hidden");
+    document.getElementById("miniGameHubView").classList.remove("hidden");
+
+    setMiniGameMode(activeMiniGameMode);
+  }
+
+  function openMiniGameFromCheatSheet() {
+    closeCheatSheetModal();
+    if (currentCheatTopicId) {
+      openMiniGameHub(currentCheatTopicId);
+    }
+  }
+
+  function setMiniGameMode(mode) {
+    activeMiniGameMode = mode === "arcade" ? "arcade" : "explore";
+    const expBtn = document.getElementById("mgModeExploreBtn");
+    const arcBtn = document.getElementById("mgModeArcadeBtn");
+    if (expBtn && arcBtn) {
+      expBtn.classList.toggle("active", activeMiniGameMode === "explore");
+      expBtn.classList.toggle("text-slate-700", activeMiniGameMode !== "explore");
+      arcBtn.classList.toggle("active", activeMiniGameMode === "arcade");
+      arcBtn.classList.toggle("text-slate-700", activeMiniGameMode !== "arcade");
+    }
+    renderMiniGameCards();
+  }
+
+  function renderMiniGameCards() {
+    const grid = document.getElementById("miniGameCardsGrid");
+    if (!grid || !activeMiniGameTopicId) return;
+    const games = window.P5MiniGames ? window.P5MiniGames.getTopicGames(activeMiniGameTopicId) : [];
+    grid.innerHTML = "";
+
+    const themeMap = {
+      emerald: { bg: "from-emerald-50 to-teal-50", border: "border-emerald-300", btn: "from-emerald-600 to-teal-600" },
+      amber: { bg: "from-amber-50 to-orange-50", border: "border-amber-300", btn: "from-amber-500 to-orange-500" },
+      indigo: { bg: "from-indigo-50 to-purple-50", border: "border-indigo-300", btn: "from-indigo-600 to-purple-600" }
+    };
+
+    games.forEach((g) => {
+      const rec = (userSave.minigames && userSave.minigames[g.gameId]) || {};
+      const st = themeMap[g.themeColor] || themeMap.indigo;
+      const card = document.createElement("div");
+      card.className = `game-card rounded-3xl p-5 sm:p-6 border-2 ${st.border} bg-gradient-to-br ${st.bg} flex flex-col justify-between shadow-sm`;
+
+      const statusText = rec.exploreCleared
+        ? `<span class="px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-black">✅ 探索已通關</span>`
+        : `<span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600 text-xs font-black">尚未通關</span>`;
+      const bestArcadeText =
+        typeof rec.bestArcadeScore === "number" && rec.bestArcadeScore > 0
+          ? `<span class="text-xs font-black text-amber-700">⚡ 60s 最高：${rec.bestArcadeScore} 分</span>`
+          : `<span class="text-xs font-bold text-slate-400">⚡ 60s 尚未挑戰</span>`;
+
+      card.innerHTML = `
+        <div>
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <span class="w-14 h-14 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center text-3xl shrink-0">
+              ${escapeHtml(g.icon || "🎮")}
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-white/90 border border-slate-200 text-slate-700 text-[11px] font-black">
+              ${escapeHtml(g.badge || "互動練習")}
+            </span>
+          </div>
+          <h3 class="text-lg sm:text-xl font-black text-slate-900">${escapeHtml(g.title)}</h3>
+          <p class="text-xs sm:text-sm text-slate-600 font-bold mt-1.5 leading-relaxed">${escapeHtml(g.shortDesc)}</p>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-slate-200/70 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            ${statusText}
+            ${bestArcadeText}
+          </div>
+          <button type="button" data-launch-mg="${escapeHtml(g.gameId)}"
+            onclick="launchMiniGame('${escapeHtml(activeMiniGameTopicId)}', '${escapeHtml(g.gameId)}')"
+            class="w-full py-3 rounded-2xl bg-gradient-to-r ${st.btn} text-white font-black text-sm sm:text-base btn-3d">
+            ${activeMiniGameMode === "explore" ? "🧩 開始探索（5 關）" : "⚡ 開始 60 秒挑戰"}
+          </button>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function launchMiniGame(topicId, gameId) {
+    const game = window.P5MiniGames ? window.P5MiniGames.getGame(topicId, gameId) : null;
+    if (!game) {
+      showToast("⚠️ 找不到呢款小遊戲，請重新整理再試！");
+      return;
+    }
+
+    unmountActiveMiniGame();
+    activeMiniGameTopicId = topicId;
+    activeMiniGameId = gameId;
+    activeMiniGame = game;
+
+    document.getElementById("miniGameHubView").classList.add("hidden");
+    document.getElementById("miniGamePlayView").classList.remove("hidden");
+    document.getElementById("miniGameResultPanel").classList.add("hidden");
+
+    const stageEl = document.getElementById("miniGameStage");
+    stageEl.classList.remove("hidden");
+    stageEl.innerHTML = "";
+
+    document.getElementById("mgPlayTitle").textContent = `${game.icon || "🎮"} ${game.title}`;
+    document.getElementById("mgPlayModePill").textContent =
+      activeMiniGameMode === "explore" ? "🧩 探索闖關" : "⚡ 60 秒限時挑戰";
+    document.getElementById("mgPlayTimerWrap").classList.toggle("hidden", activeMiniGameMode !== "arcade");
+    document.getElementById("mgPlayTimer").textContent = "60";
+    document.getElementById("mgPlayCombo").classList.add("hidden");
+    document.getElementById("mgPlayScore").textContent = "0 分";
+
+    const ctx = {
+      mode: activeMiniGameMode,
+      formatMathHTML,
+      escapeHtml,
+      playTone,
+      showToast,
+      awardCoins(amount) {
+        const n = Math.max(0, Math.floor(Number(amount) || 0));
+        userSave.coins += n;
+        saveProgress();
+        document.getElementById("headerCoins").textContent = userSave.coins;
+        return userSave.coins;
+      },
+      setHud(hud) {
+        if (!hud) return;
+        if (hud.stageText !== undefined) {
+          document.getElementById("mgPlayStage").textContent = hud.stageText;
+        }
+        if (hud.scoreText !== undefined) {
+          document.getElementById("mgPlayScore").textContent = hud.scoreText;
+        }
+        const comboEl = document.getElementById("mgPlayCombo");
+        if (hud.comboText) {
+          comboEl.textContent = hud.comboText;
+          comboEl.classList.remove("hidden");
+        } else {
+          comboEl.classList.add("hidden");
+        }
+        if (typeof hud.timeLeft === "number") {
+          document.getElementById("mgPlayTimer").textContent = String(Math.max(0, Math.floor(hud.timeLeft)));
+        }
+      },
+      getRecord(gId) {
+        return (userSave.minigames && userSave.minigames[gId]) || { exploreCleared: false, bestArcadeScore: 0, plays: 0 };
+      },
+      recordResult(gId, mode, score, cleared) {
+        if (!userSave.minigames || typeof userSave.minigames !== "object") {
+          userSave.minigames = {};
+        }
+        const prev = userSave.minigames[gId] || { exploreCleared: false, bestArcadeScore: 0, plays: 0 };
+        userSave.minigames[gId] = {
+          exploreCleared: Boolean(prev.exploreCleared || (mode === "explore" && cleared)),
+          bestArcadeScore:
+            mode === "arcade"
+              ? Math.max(Number(prev.bestArcadeScore) || 0, Number(score) || 0)
+              : Number(prev.bestArcadeScore) || 0,
+          plays: (Number(prev.plays) || 0) + 1
+        };
+        saveProgress();
+      },
+      finishRun(summary) {
+        playTone("win");
+        stageEl.classList.add("hidden");
+        const panel = document.getElementById("miniGameResultPanel");
+        document.getElementById("mgResultHeadline").textContent = summary.title || "挑戰完成！";
+        document.getElementById("mgResultSubtext").textContent = summary.subtitle || "";
+        document.getElementById("mgResultScore").textContent = `${summary.score || 0} 分`;
+        document.getElementById("mgResultCoins").textContent = `+${summary.coinsEarned || 0} 🪙`;
+        document.getElementById("mgResultStatus").textContent = summary.cleared ? "已通關 ✅" : "繼續加油 💪";
+        document.getElementById("mgResultDetail").textContent = summary.detailText || "";
+        panel.classList.remove("hidden");
+      }
+    };
+
+    game.mount(stageEl, ctx);
+  }
+
+  function closeMiniGamePlay() {
+    unmountActiveMiniGame();
+    document.getElementById("miniGamePlayView").classList.add("hidden");
+    if (activeMiniGameTopicId) {
+      openMiniGameHub(activeMiniGameTopicId);
+    } else {
+      goHome();
+    }
+  }
+
+  function retryCurrentMiniGame() {
+    if (activeMiniGameTopicId && activeMiniGameId) {
+      launchMiniGame(activeMiniGameTopicId, activeMiniGameId);
+    }
+  }
+
   function goHome() {
+    unmountActiveMiniGame();
     if (speedTimerInterval) clearInterval(speedTimerInterval);
     document.getElementById("quizView").classList.add("hidden");
     document.getElementById("resultView").classList.add("hidden");
     const assessView = document.getElementById("assessmentResultView");
     if (assessView) assessView.classList.add("hidden");
+    const mgHubView = document.getElementById("miniGameHubView");
+    if (mgHubView) mgHubView.classList.add("hidden");
+    const mgPlayView = document.getElementById("miniGamePlayView");
+    if (mgPlayView) mgPlayView.classList.add("hidden");
     document.getElementById("hubView").classList.remove("hidden");
     renderHub();
   }
@@ -3557,7 +3817,7 @@
   }
 
   function resetStudentProgress() {
-    userSave = { stars: {}, mistakes: [], coins: 0, assessments: {} };
+    userSave = { stars: {}, mistakes: [], coins: 0, assessments: {}, minigames: {} };
     saveProgress();
     closeTeacherModal();
     goHome();
@@ -3585,6 +3845,7 @@
       coins: Number(userSave.coins) || 0,
       mistakes: Array.isArray(userSave.mistakes) ? userSave.mistakes : [],
       assessments: userSave.assessments && typeof userSave.assessments === "object" ? userSave.assessments : {},
+      minigames: userSave.minigames && typeof userSave.minigames === "object" ? userSave.minigames : {},
       items: {
         fiftyFiftyPerRun: 2,
         shieldsPerRun: 1
@@ -3678,7 +3939,8 @@
         stars: parsed.stars,
         coins: Math.max(0, Math.floor(parsed.coins)),
         mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : [],
-        assessments: parsed.assessments && typeof parsed.assessments === "object" ? parsed.assessments : {}
+        assessments: parsed.assessments && typeof parsed.assessments === "object" ? parsed.assessments : {},
+        minigames: parsed.minigames && typeof parsed.minigames === "object" ? parsed.minigames : {}
       };
 
       const decodedStars = Object.values(normalized.stars).reduce((sum, n) => sum + (Number(n) || 0), 0);
@@ -3700,7 +3962,8 @@
       stars: pendingRestoreData.stars,
       coins: pendingRestoreData.coins,
       mistakes: pendingRestoreData.mistakes,
-      assessments: pendingRestoreData.assessments || {}
+      assessments: pendingRestoreData.assessments || {},
+      minigames: pendingRestoreData.minigames || {}
     };
     saveProgress();
     pendingRestoreData = null;
@@ -3723,6 +3986,12 @@
   window.openCheatSheetModal = openCheatSheetModal;
   window.openCheatSheetForTopic = openCheatSheetForTopic;
   window.closeCheatSheetModal = closeCheatSheetModal;
+  window.openMiniGameHub = openMiniGameHub;
+  window.openMiniGameFromCheatSheet = openMiniGameFromCheatSheet;
+  window.setMiniGameMode = setMiniGameMode;
+  window.launchMiniGame = launchMiniGame;
+  window.closeMiniGamePlay = closeMiniGamePlay;
+  window.retryCurrentMiniGame = retryCurrentMiniGame;
   window.downloadCuteNoteImage = downloadCuteNoteImage;
   window.confirmStartQuiz = confirmStartQuiz;
   window.startBookAssessment = startBookAssessment;
