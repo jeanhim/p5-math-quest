@@ -1817,8 +1817,8 @@
         .map((tokenIdx, slotPos) => {
           const val = cfg.tokens[tokenIdx];
           return `
-            <button type="button" onclick="removeAlgebraSlot(${slotPos})" ${solved ? "disabled" : ""}
-              class="px-4 py-2 rounded-xl border-2 font-black text-lg sm:text-xl transition ${
+            <button type="button" translate="no" onclick="removeAlgebraSlot(${slotPos})" ${solved ? "disabled" : ""}
+              class="notranslate px-4 py-2 rounded-xl border-2 font-black text-lg sm:text-xl transition ${
                 solved
                   ? "bg-emerald-100 border-emerald-400 text-emerald-900"
                   : "bg-purple-100 hover:bg-rose-100 border-purple-400 text-purple-950"
@@ -1834,8 +1834,8 @@
       .map((val, idx) => {
         const used = currentSession.algebraBuiltIndices.includes(idx);
         return `
-          <button type="button" onclick="pickAlgebraToken(${idx})" ${used || solved ? "disabled" : ""}
-            class="px-4 py-2.5 rounded-2xl border-2 font-black text-lg btn-3d transition ${
+          <button type="button" translate="no" onclick="pickAlgebraToken(${idx})" ${used || solved ? "disabled" : ""}
+            class="notranslate px-4 py-2.5 rounded-2xl border-2 font-black text-lg btn-3d transition ${
               used || solved
                 ? "bg-slate-100 border-slate-200 text-slate-400 opacity-45 cursor-not-allowed"
                 : "bg-white hover:bg-purple-50 border-purple-300 text-purple-900"
@@ -2793,9 +2793,10 @@
     shuffledOptions.forEach((optText, i) => {
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.setAttribute("translate", "no");
       btn.dataset.value = optText;
       btn.disabled = locked;
-      btn.className = `option-btn w-full p-4 rounded-2xl border-2 text-left flex items-center gap-3.5 transition btn-3d ${
+      btn.className = `option-btn notranslate w-full p-4 rounded-2xl border-2 text-left flex items-center gap-3.5 transition btn-3d ${
         locked
           ? "bg-slate-100 border-slate-200 opacity-50 cursor-not-allowed"
           : "bg-slate-50 hover:bg-indigo-50 border-slate-200 hover:border-indigo-400"

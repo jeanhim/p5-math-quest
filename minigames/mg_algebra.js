@@ -285,8 +285,8 @@
                 ${p.options
                   .map(
                     (opt) => `
-                      <button type="button" data-value="${opt}" ${answered ? "disabled" : ""}
-                        class="mg-answer-btn option-btn rounded-2xl border-2 border-indigo-200 bg-indigo-50 hover:bg-indigo-100 p-3 font-black text-2xl text-slate-900 flex items-center justify-center btn-3d transition">
+                      <button type="button" translate="no" data-value="${opt}" ${answered ? "disabled" : ""}
+                        class="mg-answer-btn notranslate option-btn rounded-2xl border-2 border-indigo-200 bg-indigo-50 hover:bg-indigo-100 p-3 font-black text-2xl text-slate-900 flex items-center justify-center btn-3d transition">
                         ${opt}
                       </button>
                     `
@@ -326,7 +326,7 @@
               </div>
               <div class="flex-1 text-center">
                 <div class="text-xs font-bold text-indigo-300 uppercase tracking-wider mb-1">魔法齒輪機運算規則</div>
-                <div class="text-3xl sm:text-4xl font-black text-amber-300">
+                <div translate="no" class="notranslate text-3xl sm:text-4xl font-black text-amber-300">
                   ${ctx.formatMathHTML(p.expr)}
                 </div>
               </div>
@@ -437,7 +437,7 @@
       hint: "提示：數字行先、英文字母排後，並省略乘號。"
     },
     {
-      prompt: "化簡「1 乘以 m」（記住數字 1 的省略法則）：",
+      prompt: "化簡「1 乘以未知數 m」（記住數字 1 的省略法則）：",
       tokens: ["m", "1m", "m + 1", "1 × m"],
       target: "m",
       maxSlots: 1,
@@ -617,8 +617,8 @@
             ? placedTokens
                 .map(
                   (tok, slotPos) => `
-                    <button type="button" data-slot-idx="${slotPos}" ${verified ? "disabled" : ""}
-                      class="mg-alg-slot px-4 py-2.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 hover:bg-rose-50 font-black text-xl sm:text-2xl text-emerald-950 btn-3d transition">
+                    <button type="button" translate="no" data-slot-idx="${slotPos}" ${verified ? "disabled" : ""}
+                      class="mg-alg-slot notranslate px-4 py-2.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 hover:bg-rose-50 font-black text-xl sm:text-2xl text-emerald-950 btn-3d transition">
                       ${ctx.formatMathHTML(tok)}
                     </button>
                   `
@@ -628,7 +628,7 @@
 
         const previewPillHtml =
           p.maxSlots > 1 && placedTokens.length > 0
-            ? `<div id="mgAlgPreview" class="text-center text-sm sm:text-base font-black text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl py-1.5 px-3">
+            ? `<div id="mgAlgPreview" translate="no" class="notranslate text-center text-sm sm:text-base font-black text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl py-1.5 px-3">
                  目前拼出：${ctx.formatMathHTML(previewText)}
                </div>`
             : "";
@@ -643,8 +643,8 @@
                 : "border-slate-200 bg-slate-100 text-slate-400 opacity-40 cursor-not-allowed"
               : "border-indigo-200 bg-white hover:bg-indigo-50 text-slate-900";
             return `
-              <button type="button" data-token-idx="${tokIdx}" data-token="${ctx.escapeHtml(tok)}" ${shouldDisable ? "disabled" : ""}
-                class="mg-alg-token px-4 py-3 rounded-2xl border-2 font-black text-xl sm:text-2xl btn-3d transition ${btnStyle}">
+              <button type="button" translate="no" data-token-idx="${tokIdx}" data-token="${ctx.escapeHtml(tok)}" ${shouldDisable ? "disabled" : ""}
+                class="mg-alg-token notranslate px-4 py-3 rounded-2xl border-2 font-black text-xl sm:text-2xl btn-3d transition ${btnStyle}">
                 ${ctx.formatMathHTML(tok)}
               </button>
             `;
@@ -941,7 +941,7 @@
                 <div class="grid grid-cols-2 gap-4 sm:gap-8 items-end">
                   <div class="bg-white rounded-2xl p-3.5 sm:p-4 border-2 border-indigo-300 shadow-sm text-center">
                     <div class="text-[11px] font-black text-indigo-600 mb-1">⬅️ 左盤</div>
-                    <div class="text-2xl sm:text-3xl font-black text-slate-900">
+                    <div translate="no" class="notranslate text-2xl sm:text-3xl font-black text-slate-900">
                       ${ctx.formatMathHTML(p.left.expr)}
                     </div>
                     <div class="mt-2 text-xs font-black ${answered ? "text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-slate-400 bg-slate-50"} rounded-lg py-1">
@@ -951,7 +951,7 @@
 
                   <div class="bg-white rounded-2xl p-3.5 sm:p-4 border-2 border-rose-300 shadow-sm text-center">
                     <div class="text-[11px] font-black text-rose-600 mb-1">右盤 ➡️</div>
-                    <div class="text-2xl sm:text-3xl font-black text-slate-900">
+                    <div translate="no" class="notranslate text-2xl sm:text-3xl font-black text-slate-900">
                       ${ctx.formatMathHTML(p.right.expr)}
                     </div>
                     <div class="mt-2 text-xs font-black ${answered ? "text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-slate-400 bg-slate-50"} rounded-lg py-1">
