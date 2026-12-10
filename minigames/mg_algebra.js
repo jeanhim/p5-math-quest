@@ -427,7 +427,8 @@
       prompt: "把「a 乘以 3」寫成正確的代數簡寫式：",
       tokens: ["3", "a", "×", "1"],
       target: "3a",
-      maxSlots: 2,
+      maxSlots: 3,
+      compactJoin: true,
       traps: {
         "a3": "⚠️ 字母同數字相乘時，數字必須寫在英文字母前面（係 3a 唔係 a3）！",
         "a×3": "⚠️ 乘號「×」要省略！把 3 放前面、a 放後面。",
@@ -437,13 +438,13 @@
     },
     {
       prompt: "化簡「1 乘以 m」（記住數字 1 的省略法則）：",
-      tokens: ["m", "1", "×", "+"],
+      tokens: ["m", "1m", "m + 1", "1 × m"],
       target: "m",
-      maxSlots: 2,
+      maxSlots: 1,
       traps: {
-        "1m": "⚠️ 1 乘以任何字母時，數字 1 同乘號一齊省略，直接寫 m！",
-        "1×m": "⚠️ 記住省略法則！1 同乘號都唔需要寫出嚟！",
-        "m×1": "⚠️ 1 乘以字母要省略 1 同乘號喔！"
+        "1m": "⚠️ 1 乘以任何字母時，數字 1 同乘號要一齊省略，直接寫 m！",
+        "1×m": "⚠️ 記住省略法則！1 同乘號「×」都唔需要寫出嚟，直接寫 m！",
+        "m+1": "⚠️ 題目係「1 乘以 m」（乘法），唔係加法 m + 1 呀！"
       },
       hint: "提示：1 × m 只需保留字母本身即可。"
     },
@@ -487,14 +488,20 @@
       prompt: "把「k 乘以 7」寫成最簡代數式：",
       tokens: ["7", "k", "×", "+"],
       target: "7k",
-      maxSlots: 2,
-      traps: { "k7": "⚠️ 數字要放前面：7k！" },
-      hint: "數字行先、字母排後。"
+      maxSlots: 3,
+      compactJoin: true,
+      traps: {
+        "k7": "⚠️ 數字要放前面：7k！",
+        "k×7": "⚠️ 乘號要省略，並把數字 7 放前面：7k！",
+        "7×k": "⚠️ 乘號「×」要省略，直接拼成 7k！"
+      },
+      hint: "數字行先、字母排後，並省略乘號。"
     },
     {
       prompt: "小強原有 y 元，媽媽再給他 15 元，現有幾多元？",
       tokens: ["y", "+", "15", "-"],
       target: "y+15",
+      acceptedTargets: ["y+15", "15+y"],
       maxSlots: 3,
       traps: { "y-15": "⚠️ 媽媽再給他，應該用加法喔！" },
       hint: "原有 ＋ 新增。"
@@ -539,7 +546,7 @@
       let combo = 0;
       let solvedCount = 0;
       let puzzle = null;
-      let placed = [];
+      let placedIndices = [];
       let verified = false;
 
       function loadPuzzle() {
@@ -548,7 +555,7 @@
             ? BLOCK_EXPLORE_LEVELS[levelIdx]
             : BLOCK_ARCADE_POOL[Math.floor(Math.random() * BLOCK_ARCADE_POOL.length)];
         puzzle = Object.assign({}, spec, { shuffledTokens: shuffle(spec.tokens) });
-        placed = [];
+        placedIndices = [];
         verified = false;
         syncHud();
         render();
@@ -597,30 +604,51 @@
       function render() {
         if (runtime.isDestroyed() || !puzzle) return;
         const p = puzzle;
+        const placedTokens = placedIndices.map((i) => p.shuffledTokens[i]);
+        const previewText = placedTokens.join(p.compactJoin ? "" : " ");
+
+        const emptyPrompt =
+          p.maxSlots === 1
+            ? "👆 請從下方選出 1 塊正確的代數積木放入組裝台"
+            : "👆 請依序點擊下方積木拼出代數式（點上方積木可退回）";
 
         const slotsHtml =
-          placed.length > 0
-            ? placed
+          placedTokens.length > 0
+            ? placedTokens
                 .map(
-                  (tok, idx) => `
-                    <button type="button" data-slot-idx="${idx}" ${verified ? "disabled" : ""}
+                  (tok, slotPos) => `
+                    <button type="button" data-slot-idx="${slotPos}" ${verified ? "disabled" : ""}
                       class="mg-alg-slot px-4 py-2.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 hover:bg-rose-50 font-black text-xl sm:text-2xl text-emerald-950 btn-3d transition">
                       ${ctx.formatMathHTML(tok)}
                     </button>
                   `
                 )
                 .join("")
-            : `<span class="text-sm font-bold text-slate-400">👆 請點選下方積木放入組裝台（最多 ${p.maxSlots} 塊）</span>`;
+            : `<span class="text-sm font-bold text-slate-400">${emptyPrompt}</span>`;
+
+        const previewPillHtml =
+          p.maxSlots > 1 && placedTokens.length > 0
+            ? `<div id="mgAlgPreview" class="text-center text-sm sm:text-base font-black text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-xl py-1.5 px-3">
+                 目前拼出：${ctx.formatMathHTML(previewText)}
+               </div>`
+            : "";
 
         const tokensHtml = p.shuffledTokens
-          .map(
-            (tok) => `
-              <button type="button" data-token="${ctx.escapeHtml(tok)}" ${verified ? "disabled" : ""}
-                class="mg-alg-token px-4 py-3 rounded-2xl border-2 border-indigo-200 bg-white hover:bg-indigo-50 font-black text-xl sm:text-2xl text-slate-900 btn-3d transition">
+          .map((tok, tokIdx) => {
+            const isUsed = placedIndices.includes(tokIdx);
+            const shouldDisable = verified || (p.maxSlots > 1 && isUsed);
+            const btnStyle = isUsed
+              ? p.maxSlots === 1
+                ? "border-emerald-500 bg-emerald-50 text-emerald-950"
+                : "border-slate-200 bg-slate-100 text-slate-400 opacity-40 cursor-not-allowed"
+              : "border-indigo-200 bg-white hover:bg-indigo-50 text-slate-900";
+            return `
+              <button type="button" data-token-idx="${tokIdx}" data-token="${ctx.escapeHtml(tok)}" ${shouldDisable ? "disabled" : ""}
+                class="mg-alg-token px-4 py-3 rounded-2xl border-2 font-black text-xl sm:text-2xl btn-3d transition ${btnStyle}">
                 ${ctx.formatMathHTML(tok)}
               </button>
-            `
-          )
+            `;
+          })
           .join("");
 
         const actionBar =
@@ -639,7 +667,7 @@
                   class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs sm:text-sm">
                   ↩️ 清空重拼
                 </button>
-                <button type="button" id="mgAlgCheckBtn" ${placed.length === 0 || verified ? "disabled" : ""}
+                <button type="button" id="mgAlgCheckBtn" ${placedIndices.length === 0 || verified ? "disabled" : ""}
                   class="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-sm sm:text-base btn-3d disabled:opacity-45">
                   ✨ 啟動簡寫檢測
                 </button>
@@ -656,9 +684,10 @@
             <div class="bg-slate-50 border-2 border-dashed border-indigo-300 rounded-2xl p-4 min-h-[86px] flex flex-wrap items-center justify-center gap-2.5">
               ${slotsHtml}
             </div>
+            ${previewPillHtml}
 
             <div class="bg-indigo-50/50 border border-indigo-100 rounded-2xl p-4 space-y-2.5">
-              <div class="text-xs font-black text-indigo-700">🧱 點擊代數積木磚拼合（點擊上方已選積木可退回）：</div>
+              <div class="text-xs font-black text-indigo-700">🧱 點擊代數積木磚${p.maxSlots === 1 ? "選取答案" : "拼合（點擊上方已選積木可退回）"}：</div>
               <div class="flex flex-wrap items-center justify-center gap-3">
                 ${tokensHtml}
               </div>
@@ -671,12 +700,21 @@
 
         container.querySelectorAll(".mg-alg-token").forEach((btn) => {
           btn.onclick = () => {
-            if (verified || placed.length >= p.maxSlots) {
-              if (placed.length >= p.maxSlots) ctx.showToast("組裝台已滿！點上方積木即可退回調整。");
+            if (verified) return;
+            const tokIdx = Number(btn.getAttribute("data-token-idx"));
+            if (p.maxSlots === 1) {
+              ctx.playTone("pop");
+              placedIndices = [tokIdx];
+              render();
+              return;
+            }
+            if (placedIndices.includes(tokIdx)) return;
+            if (placedIndices.length >= p.maxSlots) {
+              ctx.showToast("組裝台已滿！點上方積木即可退回調整。");
               return;
             }
             ctx.playTone("pop");
-            placed.push(btn.getAttribute("data-token"));
+            placedIndices.push(tokIdx);
             render();
           };
         });
@@ -686,7 +724,7 @@
             if (verified) return;
             const idx = Number(btn.getAttribute("data-slot-idx"));
             ctx.playTone("pop");
-            placed.splice(idx, 1);
+            placedIndices.splice(idx, 1);
             render();
           };
         });
@@ -694,7 +732,7 @@
         const resetBtn = container.querySelector("#mgAlgResetBtn");
         if (resetBtn) {
           resetBtn.onclick = () => {
-            placed = [];
+            placedIndices = [];
             render();
           };
         }
@@ -702,11 +740,14 @@
         const checkBtn = container.querySelector("#mgAlgCheckBtn");
         if (checkBtn) {
           checkBtn.onclick = () => {
-            if (placed.length === 0 || verified) return;
-            const joinedCompact = placed.join("").replace(/\s+/g, "");
-            const targetCompact = p.target.replace(/\s+/g, "");
+            if (placedIndices.length === 0 || verified) return;
+            const currentTokens = placedIndices.map((i) => p.shuffledTokens[i]);
+            const joinedCompact = currentTokens.join("").replace(/\s+/g, "");
+            const accepted = (Array.isArray(p.acceptedTargets) ? p.acceptedTargets : [p.target]).map((t) =>
+              t.replace(/\s+/g, "")
+            );
 
-            if (joinedCompact === targetCompact) {
+            if (accepted.includes(joinedCompact)) {
               verified = true;
               solvedCount++;
               combo++;
@@ -715,9 +756,10 @@
               ctx.playTone(combo >= 2 ? "crit" : "laser");
               syncHud();
               render();
+              const cleanExpr = currentTokens.join(p.compactJoin ? "" : " ");
               setFeedback(
                 "ok",
-                `💥 簡寫完全正確！答案係 ${ctx.formatMathHTML(placed.join(" "))}（＋${gained} 分）！`
+                `💥 簡寫完全正確！答案係 ${ctx.formatMathHTML(cleanExpr)}（＋${gained} 分）！`
               );
               if (ctx.mode === "arcade") {
                 runtime.addTimeout(() => loadPuzzle(), 550);
