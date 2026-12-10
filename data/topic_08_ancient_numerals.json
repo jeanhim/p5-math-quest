@@ -1,0 +1,270 @@
+{
+  "topicId": "p5_ancient_numerals",
+  "topicTitle": "古今數字密碼神殿",
+  "unitName": "上學期 B 冊 · 增潤彩蛋（5E1）",
+  "icon": "🏛️",
+  "themeColor": "amber",
+  "description": "破解中國大寫防塗改數字與古羅馬右加左減石板，解開古董鐘面與香港年份密碼！",
+  "cheatSheetImage": "images/cheat_sheet_08_ancient_numerals.png",
+  "cheatSheetTitle": "中國數字與羅馬數字 · 密碼秘笈",
+  "cheatSheetCards": [
+    {
+      "badge": "絕招 1",
+      "color": "amber",
+      "title": "中國大寫數字（銀行支票防塗改）",
+      "body": "對應 0 至 9 寫法為「零壹貳參肆伍陸柒捌玖」，數位則為「拾佰仟萬」。中間無論連續有幾多個 0，讀寫時只寫一個「零」；末尾的 0 不讀也不寫！",
+      "example": "20075 ＝ 貳萬零柒拾伍 ｜ 5039 ＝ 伍仟零參拾玖"
+    },
+    {
+      "badge": "絕招 2",
+      "color": "sky",
+      "title": "羅馬數字七大符碼（I V X L C D M）",
+      "body": "I＝1、V＝5、X＝10、L＝50、C＝100、D＝500、M＝1000。記住「L 係五十、C 係一百（Century）、M 係一千（Millennium）」就唔會混淆！",
+      "example": "LXX ＝ 50 + 10 + 10 ＝ 70 ｜ CM ＝ 1000 - 100 ＝ 900"
+    },
+    {
+      "badge": "絕招 3",
+      "color": "pink",
+      "title": "右加左減＋最多連寫 3 次！",
+      "body": "細數放右邊代表相加（VI＝6）；細數放左邊代表相減（IV＝4、IX＝9、XL＝40、XC＝90、CD＝400、CM＝900）。同一個符號最多只能連寫 3 次，所以 49 要寫成 XLIX（40+9），絕不可寫成 XXXXIX！",
+      "example": "XIV ＝ 10 + 4 ＝ 14 ｜ MCMXCVII ＝ 1000 + 900 + 90 + 7 ＝ 1997"
+    }
+  ],
+  "locked": false,
+  "questions": [
+    {
+      "id": "an_01",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "slime",
+        "name": "銀行支票史萊姆",
+        "taunt": "「睇清楚『陸佰捌拾』嘅『捌拾』喺十位定個位呀！」"
+      },
+      "question": "銀行支票上寫著「肆仟陸佰捌拾元」，代表阿拉伯數字多少元？",
+      "options": ["4680 元", "4608 元", "4068 元", "4860 元"],
+      "answer": "4680 元",
+      "commonMistake": "4608 元",
+      "mistakeFeedback": "「捌拾」即係十位係 8、個位無字代表 0，所以係 4680 元（唔係 4608 元呀）！",
+      "hintSteps": [
+        "步驟 1：逐個大寫數位對應：肆仟＝4000、陸佰＝600、捌拾＝80。",
+        "步驟 2：合起來係 4000 + 600 + 80 ＝ 4680（元）。"
+      ]
+    },
+    {
+      "id": "an_02",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "slime",
+        "name": "小寫混入史萊姆",
+        "taunt": "「銀行支票唔可以用『三』或者漏咗中間個『零』㗎！」"
+      },
+      "question": "把阿拉伯數字 5039 寫成標準中國大寫數字（銀行支票寫法），正確的是哪一個？",
+      "options": ["伍仟零參拾玖", "伍仟參拾玖", "伍仟零三拾玖", "伍萬零參拾玖"],
+      "answer": "伍仟零參拾玖",
+      "commonMistake": "伍仟參拾玖",
+      "mistakeFeedback": "百位係 0，中間一定要補寫大寫「零」，而且 3 的大寫係「參」（唔係三），所以係「伍仟零參拾玖」！",
+      "hintSteps": [
+        "步驟 1：5＝伍、0＝零、3＝參、9＝玖。",
+        "步驟 2：5039 讀作「伍仟零參拾玖」。"
+      ]
+    },
+    {
+      "id": "an_03",
+      "level": 1,
+      "levelLabel": "Level 1（熱身）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "slime",
+        "name": "羅馬字母雙胞胎",
+        "taunt": "「L 同 D 成日令人撈亂！邊個係 50、邊個係 500？」"
+      },
+      "question": "在羅馬數字中，符號 L 和 C 分別代表哪兩個數？",
+      "options": ["50 和 100", "500 和 100", "50 和 500", "10 和 100"],
+      "answer": "50 和 100",
+      "commonMistake": "500 和 100",
+      "mistakeFeedback": "小心唔好同 D（500）混淆！記住：L＝50，C＝100，D 先至係 500 呀！",
+      "hintSteps": [
+        "步驟 1：依大小排列羅馬符號：I(1) < V(5) < X(10) < L(50) < C(100) < D(500) < M(1000)。",
+        "步驟 2：所以 L＝50，C＝100。"
+      ]
+    },
+    {
+      "id": "an_04",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "numeral_decode",
+      "monster": {
+        "type": "golem",
+        "name": "左減石板魔像",
+        "taunt": "「I 企喺 V 左邊，究竟係 5 + 1 定 5 - 1 呢？」"
+      },
+      "decodeConfig": {
+        "instruction": "點擊翻開全部羅馬數字古石板，睇清左減右加再發射答案！",
+        "blocks": [
+          { "symbol": "X", "value": 10, "hint": "X 代表 10" },
+          { "symbol": "IV", "value": 4, "hint": "I 在 V 左邊：5 - 1 = 4" }
+        ]
+      },
+      "question": "先翻開石板拆解羅馬數字 XIV，它代表哪個阿拉伯數字？",
+      "options": ["14", "16", "15", "24"],
+      "answer": "14",
+      "commonMistake": "16",
+      "mistakeFeedback": "留意細數 I 喺大數 V 的左邊！IV 係 5 - 1 = 4（唔係 VI = 6），所以 XIV = 10 + 4 = 14！",
+      "hintSteps": [
+        "步驟 1：X＝10。",
+        "步驟 2：I 在 V 左邊表示相減，IV＝5 - 1＝4。",
+        "步驟 3：合共 10 + 4＝14。"
+      ]
+    },
+    {
+      "id": "an_05",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "古董鐘樓守護者",
+        "taunt": "「睇清楚古董鐘時針指住 IX（I 在 X 左邊）定 XI（I 在 X 右邊）！」"
+      },
+      "visual": {
+        "type": "geometry_svg",
+        "shape": "roman_clock",
+        "hour": 9,
+        "minute": 0,
+        "caption": "古董鐘面：時針指著 IX，分針指著 XII"
+      },
+      "question": "觀察上圖羅馬數字古董鐘，時針指著 IX、分針指著 XII，現在是幾時正？",
+      "options": ["9 時正", "11 時正", "4 時正", "6 時正"],
+      "answer": "9 時正",
+      "commonMistake": "11 時正",
+      "mistakeFeedback": "IX 係「I 在 X 左邊」即 10 - 1 = 9（XI 先至係 11 呀），所以而家係 9 時正！",
+      "hintSteps": [
+        "步驟 1：IX＝10 - 1＝9；XII＝10 + 2＝12。",
+        "步驟 2：時針指著 9、分針指著 12，即係 9 時正。"
+      ]
+    },
+    {
+      "id": "an_06",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "四連寫違規石像",
+        "taunt": "「羅馬數字同一個字母最多只可以連寫 3 次！49 點寫先啱？」"
+      },
+      "question": "把阿拉伯數字 49 寫成標準羅馬數字，哪一個才是正確寫法？",
+      "options": ["XLIX", "XXXXIX", "IL", "LXIX"],
+      "answer": "XLIX",
+      "commonMistake": "XXXXIX",
+      "mistakeFeedback": "同一符號最多連寫 3 次，不可寫 XXXX！先把 49 拆成 40 + 9：40＝XL（50 - 10），9＝IX（10 - 1），所以寫成 XLIX！",
+      "hintSteps": [
+        "步驟 1：把 49 分拆為十位 40 同個位 9。",
+        "步驟 2：40 寫成 XL（50 - 10），9 寫成 IX（10 - 1），合起來是 XLIX。"
+      ]
+    },
+    {
+      "id": "an_07",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "golem",
+        "name": "雙零迷宮守衛",
+        "taunt": "「20075 中間有兩個 0，寫大寫時要寫幾多個『零』？」"
+      },
+      "question": "把 20075 寫成標準中國大寫數字，正確寫法是：",
+      "options": ["貳萬零柒拾伍", "貳萬零零柒拾伍", "貳萬柒拾伍", "貳仟零柒拾伍"],
+      "answer": "貳萬零柒拾伍",
+      "commonMistake": "貳萬零零柒拾伍",
+      "mistakeFeedback": "中間無論連續有幾多個 0，寫成中文數字時只寫一個「零」，唔好重複寫「零零」呀！",
+      "hintSteps": [
+        "步驟 1：萬位係 2＝貳萬；仟位同佰位連續兩個 0 合起來只寫一個「零」。",
+        "步驟 2：十位 7、個位 5＝柒拾伍，合共「貳萬零柒拾伍」。"
+      ]
+    },
+    {
+      "id": "an_08",
+      "level": 2,
+      "levelLabel": "Level 2（核心）",
+      "mechanic": "numeral_decode",
+      "monster": {
+        "type": "golem",
+        "name": "七十石板傀儡",
+        "taunt": "「一塊塊翻開 L、XX 同 IV，小心唔好將 IV 當成 6！」"
+      },
+      "decodeConfig": {
+        "instruction": "逐塊翻開羅馬石板，算出 LXXIV 的總數值：",
+        "blocks": [
+          { "symbol": "L", "value": 50, "hint": "L 代表 50" },
+          { "symbol": "XX", "value": 20, "hint": "10 + 10 = 20" },
+          { "symbol": "IV", "value": 4, "hint": "5 - 1 = 4" }
+        ]
+      },
+      "question": "翻開石板拆解羅馬數字 LXXIV，它代表多少？",
+      "options": ["74", "76", "64", "124"],
+      "answer": "74",
+      "commonMistake": "76",
+      "mistakeFeedback": "L＝50，XX＝20，但最後係 IV（5 - 1 = 4）唔係 VI（6），所以 50 + 20 + 4 = 74！",
+      "hintSteps": [
+        "步驟 1：L＝50，XX＝20，IV＝4。",
+        "步驟 2：50 + 20 + 4＝74。"
+      ]
+    },
+    {
+      "id": "an_09",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "numeral_decode",
+      "monster": {
+        "type": "dragon",
+        "name": "千禧古碑飛龍",
+        "taunt": "「睇清邊塊係減法組合（CM、XC）！唔好全部當成加法呀！」"
+      },
+      "decodeConfig": {
+        "instruction": "翻開四塊古碑石板，破解香港特別行政區成立年份！",
+        "blocks": [
+          { "symbol": "M", "value": 1000, "hint": "M = 1000" },
+          { "symbol": "CM", "value": 900, "hint": "C 在 M 左邊：1000 - 100 = 900" },
+          { "symbol": "XC", "value": 90, "hint": "X 在 C 左邊：100 - 10 = 90" },
+          { "symbol": "VII", "value": 7, "hint": "5 + 1 + 1 = 7" }
+        ]
+      },
+      "question": "古碑上刻著年份 MCMXCVII（香港回歸年份），它代表西元哪一年？",
+      "options": ["1997 年", "2197 年", "1987 年", "1993 年"],
+      "answer": "1997 年",
+      "commonMistake": "2197 年",
+      "mistakeFeedback": "要識得將「細數喺左邊」嘅兩字組合拆出嚟計減法！CM＝900（唔係 1100）、XC＝90，加上 M＝1000 同 VII＝7，得出 1997 年！",
+      "hintSteps": [
+        "步驟 1：M＝1000；CM＝1000 - 100＝900。",
+        "步驟 2：XC＝100 - 10＝90；VII＝5 + 2＝7。",
+        "步驟 3：1000 + 900 + 90 + 7＝1997（年）。"
+      ]
+    },
+    {
+      "id": "an_10",
+      "level": 3,
+      "levelLabel": "Level 3（挑戰）",
+      "mechanic": "cannon_choice",
+      "monster": {
+        "type": "dragon",
+        "name": "古今密碼終極龍王",
+        "taunt": "「把中文大寫同羅馬數字一齊化成阿拉伯數字再比大小！」"
+      },
+      "question": "比較以下三個數：甲「捌佰玖拾」、乙「CMIV」、丙「899」，哪一個最大？",
+      "options": ["乙（CMIV = 904）", "丙（899）", "甲（890）", "三個一樣大"],
+      "answer": "乙（CMIV = 904）",
+      "commonMistake": "丙（899）",
+      "mistakeFeedback": "先將甲同乙都換算成阿拉伯數字：甲「捌佰玖拾」＝890；乙「CMIV」＝900 + 4＝904！904 > 899 > 890，所以乙最大！",
+      "hintSteps": [
+        "步驟 1：甲「捌佰玖拾」＝890。",
+        "步驟 2：乙 CMIV ＝ CM(900) + IV(4) ＝ 904。",
+        "步驟 3：比較 904 > 899 > 890，乙最大。"
+      ]
+    }
+  ]
+}

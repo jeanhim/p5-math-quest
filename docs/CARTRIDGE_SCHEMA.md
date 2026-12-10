@@ -118,3 +118,23 @@
    ```json
    { "type": "geometry_svg", "shape": "circle_radii", "radiusA": "OA = 5 cm", "radiusB": "OB = ? cm" }
    ```
+5. **`roman_clock`**：古董羅馬數字鐘面（支援 12 個羅馬數字刻度、`hour` 時針與 `minute` 分針）
+   ```json
+   { "type": "geometry_svg", "shape": "roman_clock", "hour": 9, "minute": 0, "caption": "時針指著 IX、分針指著 XII" }
+   ```
+
+### 2.4 `numeral_decode`（🏛️ 古今石板解碼台）
+將羅馬數字拆解為可點擊翻面的古石板；學生翻開全部石板並檢視各板數值加總後，自動解鎖下方能量炮台。
+
+```json
+"mechanic": "numeral_decode",
+"decodeConfig": {
+  "instruction": "點擊翻開全部羅馬數字石板，觀察左減右加數值並解鎖炮台！",
+  "blocks": [
+    { "symbol": "M", "value": 1000, "hint": "M = 1000" },
+    { "symbol": "CM", "value": 900, "hint": "C 在 M 左邊：1000 - 100 = 900" },
+    { "symbol": "XC", "value": 90, "hint": "X 在 C 左邊：100 - 10 = 90" },
+    { "symbol": "VII", "value": 7, "hint": "5 + 1 + 1 = 7" }
+  ]
+}
+```

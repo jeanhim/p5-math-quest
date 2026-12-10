@@ -560,6 +560,22 @@
           <p id="compassDrawFeedback" class="text-center text-xs sm:text-sm font-bold text-pink-900"></p>
         </div>
 
+        <!-- ========== 互動遊戲區 L：古今石板解碼台 (numeral_decode) ========== -->
+        <div id="numeralDecodeArena" class="hidden mt-5 bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 rounded-2xl p-4 sm:p-5 border-2 border-amber-300 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="numeralDecodeInstruction" class="px-3 py-1 rounded-full bg-amber-600 text-white text-xs font-black">
+              🏛️ 點擊翻開全部古石板，拆解羅馬數字再解鎖炮台！
+            </span>
+            <span id="numeralDecodeBadge" class="px-3 py-1 rounded-full bg-white border border-amber-300 text-amber-900 text-xs font-black">
+              已翻開：0 ／ 2 塊
+            </span>
+          </div>
+          <div id="numeralDecodeBlocks" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+          <div id="numeralDecodeSum" class="text-center text-sm sm:text-base font-black text-amber-950 bg-white/85 border border-amber-200 rounded-xl py-2 px-3">
+            👆 逐塊點擊翻開石板，睇清每段數值！
+          </div>
+        </div>
+
         <!-- ========== 能量炮作答區 (四選一攻擊炮台) ========== -->
         <div id="cannonSection" class="mt-6 relative overflow-hidden rounded-2xl">
           <div id="scannerOverlay" class="hidden scanner-sweep pointer-events-none"></div>
@@ -982,6 +998,7 @@
   <script src="minigames/registry.js"></script>
   <script src="minigames/mg_fraction_mul.js"></script>
   <script src="minigames/mg_algebra.js"></script>
+  <script src="minigames/mg_ancient_numerals.js"></script>
   <script src="assets/engine.js"></script>
 </body>
 </html>

@@ -92,9 +92,11 @@
       semester: "sem1_b",
       semesterLabel: "上學期 B 冊",
       unitTitle: "增潤彩蛋（5E1）：中國數字和羅馬數字",
-      subtitle: "第18課｜隱藏挑戰關",
+      subtitle: "第18課｜銀行大寫與古羅馬密碼",
       icon: "🏛️",
-      status: "locked",
+      status: "unlocked",
+      file: "topic_08_ancient_numerals.json",
+      topicId: "p5_ancient_numerals",
       isBonus: true
     },
     // 【下學期 A 冊】
@@ -284,7 +286,10 @@
       selectedCirclePartId: null,
       compassRadius: 3,
       compassDrawn: false,
-      compassSolved: false
+      compassSolved: false,
+      // 古今石板解碼狀態
+      flippedDecodeIndices: [],
+      decodeSolved: false
     };
   }
 
@@ -637,11 +642,13 @@
     // 更新全學年 12 核心單元進度條
     const coreUnits = CURRICULUM_ROADMAP.filter((u) => !u.isBonus);
     const unlockedCoreCount = coreUnits.filter((u) => u.status === "unlocked").length;
+    const unlockedBonusCount = CURRICULUM_ROADMAP.filter((u) => u.isBonus && u.status === "unlocked").length;
     const progressPct = Math.round((unlockedCoreCount / coreUnits.length) * 100);
     const progText = document.getElementById("roadmapProgressText");
     const progBar = document.getElementById("roadmapProgressBar");
     if (progText) {
-      progText.textContent = `全學年冒險進度（已開放 ${unlockedCoreCount} / ${coreUnits.length} 單元）`;
+      const bonusSuffix = unlockedBonusCount > 0 ? ` ＋ ${unlockedBonusCount} 增潤彩蛋 ✨` : "";
+      progText.textContent = `全學年冒險進度（已開放 ${unlockedCoreCount} / ${coreUnits.length} 單元${bonusSuffix}）`;
     }
     if (progBar) {
       progBar.style.width = `${progressPct}%`;
@@ -1138,6 +1145,8 @@
     currentSession.compassRadius = 3;
     currentSession.compassDrawn = false;
     currentSession.compassSolved = false;
+    currentSession.flippedDecodeIndices = [];
+    currentSession.decodeSolved = false;
 
     const isAssessment = currentSession.mode === "assessment";
 
@@ -1217,6 +1226,7 @@
       polygon_slicer: "✂️ 模式：多邊形分割／填補視圖",
       circle_parts: "🎯 模式：圓形部件識別器",
       compass_draw: "🧭 模式：互動圓規畫圓台",
+      numeral_decode: "🏛️ 模式：古今石板解碼台",
       cannon_choice: "🚀 模式：能量炮極速對決"
     };
     document.getElementById("mechanicBadge").textContent = modeNames[mechanic] || modeNames.cannon_choice;
@@ -1236,6 +1246,8 @@
     document.getElementById("geometrySvgArena").classList.add("hidden");
     document.getElementById("circlePartsArena").classList.add("hidden");
     document.getElementById("compassDrawArena").classList.add("hidden");
+    const decodeArenaEl = document.getElementById("numeralDecodeArena");
+    if (decodeArenaEl) decodeArenaEl.classList.add("hidden");
     const lockHint = document.getElementById("cannonLockHint");
     lockHint.classList.add("hidden");
 
@@ -1297,6 +1309,11 @@
       setupCompassDrawArena(q.compassConfig);
       lockCannons = true;
       lockHint.textContent = "🔒 先用圓規畫出指定大小嘅圓即可解鎖炮台！";
+      lockHint.classList.remove("hidden");
+    } else if (mechanic === "numeral_decode" && q.decodeConfig) {
+      setupNumeralDecodeArena(q.decodeConfig);
+      lockCannons = true;
+      lockHint.textContent = "🔒 先點擊翻開全部羅馬數字古石板即可解鎖炮台！";
       lockHint.classList.remove("hidden");
     }
 
@@ -2298,6 +2315,80 @@
     `;
   }
 
+  // ---------- 玩法 L：古今石板解碼台 (numeral_decode) ----------
+  function setupNumeralDecodeArena(cfg) {
+    const arena = document.getElementById("numeralDecodeArena");
+    if (!arena) return;
+    arena.classList.remove("hidden");
+    currentSession.flippedDecodeIndices = [];
+    currentSession.decodeSolved = false;
+    document.getElementById("numeralDecodeInstruction").textContent =
+      cfg.instruction || "🏛️ 點擊翻開全部古石板，拆解羅馬數字再解鎖炮台！";
+    renderNumeralDecodeArena(cfg);
+  }
+
+  function renderNumeralDecodeArena(cfg) {
+    const blocks = Array.isArray(cfg.blocks) ? cfg.blocks : [];
+    const flipped = currentSession.flippedDecodeIndices;
+    const blocksEl = document.getElementById("numeralDecodeBlocks");
+    const badgeEl = document.getElementById("numeralDecodeBadge");
+    const sumEl = document.getElementById("numeralDecodeSum");
+
+    badgeEl.textContent = `已翻開：${flipped.length} ／ ${blocks.length} 塊`;
+
+    blocksEl.innerHTML = blocks
+      .map((b, idx) => {
+        const isOpen = flipped.includes(idx);
+        return `
+          <button type="button" translate="no" data-decode-idx="${idx}" onclick="flipNumeralBlock(${idx})" ${isOpen ? "disabled" : ""}
+            class="numeral-slab notranslate rounded-2xl border-2 p-3 flex flex-col items-center justify-center gap-1 transition btn-3d ${
+              isOpen
+                ? "bg-emerald-50 border-emerald-400 text-emerald-950 animate-pop"
+                : "bg-white hover:bg-amber-100 border-amber-300 text-amber-950"
+            }">
+            <span class="text-2xl font-black tracking-wide">${escapeHtml(b.symbol)}</span>
+            ${
+              isOpen
+                ? `<span class="text-sm font-black text-emerald-700">＝ ${b.value}</span>
+                   <span class="text-[11px] font-bold text-slate-600">${escapeHtml(b.hint || "")}</span>`
+                : `<span class="text-xs font-bold text-amber-600">👆 點擊翻開</span>`
+            }
+          </button>
+        `;
+      })
+      .join("");
+
+    if (flipped.length === 0) {
+      sumEl.textContent = "👆 逐塊點擊翻開石板，睇清每段數值！";
+    } else {
+      const openedVals = blocks.filter((_, idx) => flipped.includes(idx)).map((b) => b.value);
+      const total = openedVals.reduce((s, n) => s + Number(n || 0), 0);
+      sumEl.textContent =
+        flipped.length >= blocks.length
+          ? `✅ 全數翻開：${openedVals.join(" + ")} ＝ ${total}！能量炮台已解鎖！`
+          : `🔍 已翻開部分總和：${openedVals.join(" + ")} ＝ ${total}`;
+    }
+  }
+
+  function flipNumeralBlock(idx) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.decodeConfig || currentSession.answeredCurrent) return;
+    if (currentSession.flippedDecodeIndices.includes(idx)) return;
+
+    playTone("pop");
+    currentSession.flippedDecodeIndices.push(idx);
+    const blocks = q.decodeConfig.blocks || [];
+    renderNumeralDecodeArena(q.decodeConfig);
+
+    if (currentSession.flippedDecodeIndices.length >= blocks.length && !currentSession.decodeSolved) {
+      currentSession.decodeSolved = true;
+      playTone("magic");
+      document.getElementById("cannonLockHint").classList.add("hidden");
+      unlockCannons();
+      showToast("🏛️ 石板密碼解鎖！快發射正確答案！");
+    }
+  }
+
   function renderFractionHelperView(helper) {
     const lcmPanel = document.getElementById("lcmLockPanel");
     const borrowPanel = document.getElementById("borrowPizzaPanel");
@@ -2557,6 +2648,39 @@
           <text x="155" y="70" text-anchor="middle" font-size="12" font-weight="900" fill="#DC2626">圓心距 ?</text>
         </svg>
       `;
+    } else if (v.shape === "roman_clock") {
+      noteText = v.caption || "💡 觀察羅馬鐘面時針同分針指向嘅符號！";
+      const numerals = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+      const cx = 110;
+      const cy = 110;
+      const ticksSvg = numerals
+        .map((num, idx) => {
+          const rad = ((idx * 30 - 90) * Math.PI) / 180;
+          const tx = cx + Math.cos(rad) * 76;
+          const ty = cy + Math.sin(rad) * 76 + 5;
+          return `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="13" font-weight="900" fill="#78350F" class="notranslate">${num}</text>`;
+        })
+        .join("");
+
+      const hr = Number(v.hour) || 12;
+      const mn = Number(v.minute) || 0;
+      const hrAngle = (((hr % 12) + mn / 60) * 30 - 90) * (Math.PI / 180);
+      const mnAngle = (mn * 6 - 90) * (Math.PI / 180);
+      const hx = cx + Math.cos(hrAngle) * 44;
+      const hy = cy + Math.sin(hrAngle) * 44;
+      const mx = cx + Math.cos(mnAngle) * 60;
+      const my = cy + Math.sin(mnAngle) * 60;
+
+      svgContent = `
+        <svg viewBox="0 0 220 220" class="w-56 sm:w-64 h-auto notranslate">
+          <circle cx="${cx}" cy="${cy}" r="98" fill="#FEF3C7" stroke="#B45309" stroke-width="6" />
+          <circle cx="${cx}" cy="${cy}" r="90" fill="#FFFDF7" stroke="#F59E0B" stroke-width="2" />
+          ${ticksSvg}
+          <line x1="${cx}" y1="${cy}" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round" />
+          <line x1="${cx}" y1="${cy}" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#DC2626" stroke-width="5.5" stroke-linecap="round" />
+          <circle cx="${cx}" cy="${cy}" r="5.5" fill="#B45309" />
+        </svg>
+      `;
     }
 
     wrap.innerHTML = svgContent;
@@ -2630,6 +2754,80 @@
         ${centerHtml}
       </svg>
     `;
+  }
+
+  // ---------- 玩法 L：古今石板解碼台 (numeral_decode) ----------
+  function setupNumeralDecodeArena(cfg) {
+    const arena = document.getElementById("numeralDecodeArena");
+    if (!arena) return;
+    arena.classList.remove("hidden");
+    currentSession.flippedDecodeIndices = [];
+    currentSession.decodeSolved = false;
+    document.getElementById("numeralDecodeInstruction").textContent =
+      cfg.instruction || "🏛️ 點擊翻開全部古石板，拆解羅馬數字再解鎖炮台！";
+    renderNumeralDecodeArena(cfg);
+  }
+
+  function renderNumeralDecodeArena(cfg) {
+    const blocks = Array.isArray(cfg.blocks) ? cfg.blocks : [];
+    const flipped = currentSession.flippedDecodeIndices;
+    const blocksEl = document.getElementById("numeralDecodeBlocks");
+    const badgeEl = document.getElementById("numeralDecodeBadge");
+    const sumEl = document.getElementById("numeralDecodeSum");
+
+    badgeEl.textContent = `已翻開：${flipped.length} ／ ${blocks.length} 塊`;
+
+    blocksEl.innerHTML = blocks
+      .map((b, idx) => {
+        const isOpen = flipped.includes(idx);
+        return `
+          <button type="button" translate="no" data-decode-idx="${idx}" onclick="flipNumeralBlock(${idx})" ${isOpen ? "disabled" : ""}
+            class="numeral-slab notranslate rounded-2xl border-2 p-3 flex flex-col items-center justify-center gap-1 transition btn-3d ${
+              isOpen
+                ? "bg-emerald-50 border-emerald-400 text-emerald-950 animate-pop"
+                : "bg-white hover:bg-amber-100 border-amber-300 text-amber-950"
+            }">
+            <span class="text-2xl font-black tracking-wide">${escapeHtml(b.symbol)}</span>
+            ${
+              isOpen
+                ? `<span class="text-sm font-black text-emerald-700">＝ ${b.value}</span>
+                   <span class="text-[11px] font-bold text-slate-600">${escapeHtml(b.hint || "")}</span>`
+                : `<span class="text-xs font-bold text-amber-600">👆 點擊翻開</span>`
+            }
+          </button>
+        `;
+      })
+      .join("");
+
+    if (flipped.length === 0) {
+      sumEl.textContent = "👆 逐塊點擊翻開石板，睇清每段數值！";
+    } else {
+      const openedVals = blocks.filter((_, idx) => flipped.includes(idx)).map((b) => b.value);
+      const total = openedVals.reduce((s, n) => s + Number(n || 0), 0);
+      sumEl.textContent =
+        flipped.length >= blocks.length
+          ? `✅ 全數翻開：${openedVals.join(" + ")} ＝ ${total}！能量炮台已解鎖！`
+          : `🔍 已翻開部分總和：${openedVals.join(" + ")} ＝ ${total}`;
+    }
+  }
+
+  function flipNumeralBlock(idx) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.decodeConfig || currentSession.answeredCurrent) return;
+    if (currentSession.flippedDecodeIndices.includes(idx)) return;
+
+    playTone("pop");
+    currentSession.flippedDecodeIndices.push(idx);
+    const blocks = q.decodeConfig.blocks || [];
+    renderNumeralDecodeArena(q.decodeConfig);
+
+    if (currentSession.flippedDecodeIndices.length >= blocks.length && !currentSession.decodeSolved) {
+      currentSession.decodeSolved = true;
+      playTone("magic");
+      document.getElementById("cannonLockHint").classList.add("hidden");
+      unlockCannons();
+      showToast("🏛️ 石板密碼解鎖！快發射正確答案！");
+    }
   }
 
   function pickCirclePart(segId) {
@@ -2781,6 +2979,80 @@
         <text x="150" y="206" text-anchor="middle" font-size="11" font-weight="900" fill="#92400E">目前圓規兩腳張開：${rCm} cm（對應直徑 ${rCm * 2} cm）</text>
       </svg>
     `;
+  }
+
+  // ---------- 玩法 L：古今石板解碼台 (numeral_decode) ----------
+  function setupNumeralDecodeArena(cfg) {
+    const arena = document.getElementById("numeralDecodeArena");
+    if (!arena) return;
+    arena.classList.remove("hidden");
+    currentSession.flippedDecodeIndices = [];
+    currentSession.decodeSolved = false;
+    document.getElementById("numeralDecodeInstruction").textContent =
+      cfg.instruction || "🏛️ 點擊翻開全部古石板，拆解羅馬數字再解鎖炮台！";
+    renderNumeralDecodeArena(cfg);
+  }
+
+  function renderNumeralDecodeArena(cfg) {
+    const blocks = Array.isArray(cfg.blocks) ? cfg.blocks : [];
+    const flipped = currentSession.flippedDecodeIndices;
+    const blocksEl = document.getElementById("numeralDecodeBlocks");
+    const badgeEl = document.getElementById("numeralDecodeBadge");
+    const sumEl = document.getElementById("numeralDecodeSum");
+
+    badgeEl.textContent = `已翻開：${flipped.length} ／ ${blocks.length} 塊`;
+
+    blocksEl.innerHTML = blocks
+      .map((b, idx) => {
+        const isOpen = flipped.includes(idx);
+        return `
+          <button type="button" translate="no" data-decode-idx="${idx}" onclick="flipNumeralBlock(${idx})" ${isOpen ? "disabled" : ""}
+            class="numeral-slab notranslate rounded-2xl border-2 p-3 flex flex-col items-center justify-center gap-1 transition btn-3d ${
+              isOpen
+                ? "bg-emerald-50 border-emerald-400 text-emerald-950 animate-pop"
+                : "bg-white hover:bg-amber-100 border-amber-300 text-amber-950"
+            }">
+            <span class="text-2xl font-black tracking-wide">${escapeHtml(b.symbol)}</span>
+            ${
+              isOpen
+                ? `<span class="text-sm font-black text-emerald-700">＝ ${b.value}</span>
+                   <span class="text-[11px] font-bold text-slate-600">${escapeHtml(b.hint || "")}</span>`
+                : `<span class="text-xs font-bold text-amber-600">👆 點擊翻開</span>`
+            }
+          </button>
+        `;
+      })
+      .join("");
+
+    if (flipped.length === 0) {
+      sumEl.textContent = "👆 逐塊點擊翻開石板，睇清每段數值！";
+    } else {
+      const openedVals = blocks.filter((_, idx) => flipped.includes(idx)).map((b) => b.value);
+      const total = openedVals.reduce((s, n) => s + Number(n || 0), 0);
+      sumEl.textContent =
+        flipped.length >= blocks.length
+          ? `✅ 全數翻開：${openedVals.join(" + ")} ＝ ${total}！能量炮台已解鎖！`
+          : `🔍 已翻開部分總和：${openedVals.join(" + ")} ＝ ${total}`;
+    }
+  }
+
+  function flipNumeralBlock(idx) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.decodeConfig || currentSession.answeredCurrent) return;
+    if (currentSession.flippedDecodeIndices.includes(idx)) return;
+
+    playTone("pop");
+    currentSession.flippedDecodeIndices.push(idx);
+    const blocks = q.decodeConfig.blocks || [];
+    renderNumeralDecodeArena(q.decodeConfig);
+
+    if (currentSession.flippedDecodeIndices.length >= blocks.length && !currentSession.decodeSolved) {
+      currentSession.decodeSolved = true;
+      playTone("magic");
+      document.getElementById("cannonLockHint").classList.add("hidden");
+      unlockCannons();
+      showToast("🏛️ 石板密碼解鎖！快發射正確答案！");
+    }
   }
 
   // ---------- 能量炮選項渲染與解鎖 ----------
@@ -3457,6 +3729,80 @@
       </svg>
     `;
   }
+
+  // ---------- 玩法 L：古今石板解碼台 (numeral_decode) ----------
+  function setupNumeralDecodeArena(cfg) {
+    const arena = document.getElementById("numeralDecodeArena");
+    if (!arena) return;
+    arena.classList.remove("hidden");
+    currentSession.flippedDecodeIndices = [];
+    currentSession.decodeSolved = false;
+    document.getElementById("numeralDecodeInstruction").textContent =
+      cfg.instruction || "🏛️ 點擊翻開全部古石板，拆解羅馬數字再解鎖炮台！";
+    renderNumeralDecodeArena(cfg);
+  }
+
+  function renderNumeralDecodeArena(cfg) {
+    const blocks = Array.isArray(cfg.blocks) ? cfg.blocks : [];
+    const flipped = currentSession.flippedDecodeIndices;
+    const blocksEl = document.getElementById("numeralDecodeBlocks");
+    const badgeEl = document.getElementById("numeralDecodeBadge");
+    const sumEl = document.getElementById("numeralDecodeSum");
+
+    badgeEl.textContent = `已翻開：${flipped.length} ／ ${blocks.length} 塊`;
+
+    blocksEl.innerHTML = blocks
+      .map((b, idx) => {
+        const isOpen = flipped.includes(idx);
+        return `
+          <button type="button" translate="no" data-decode-idx="${idx}" onclick="flipNumeralBlock(${idx})" ${isOpen ? "disabled" : ""}
+            class="numeral-slab notranslate rounded-2xl border-2 p-3 flex flex-col items-center justify-center gap-1 transition btn-3d ${
+              isOpen
+                ? "bg-emerald-50 border-emerald-400 text-emerald-950 animate-pop"
+                : "bg-white hover:bg-amber-100 border-amber-300 text-amber-950"
+            }">
+            <span class="text-2xl font-black tracking-wide">${escapeHtml(b.symbol)}</span>
+            ${
+              isOpen
+                ? `<span class="text-sm font-black text-emerald-700">＝ ${b.value}</span>
+                   <span class="text-[11px] font-bold text-slate-600">${escapeHtml(b.hint || "")}</span>`
+                : `<span class="text-xs font-bold text-amber-600">👆 點擊翻開</span>`
+            }
+          </button>
+        `;
+      })
+      .join("");
+
+    if (flipped.length === 0) {
+      sumEl.textContent = "👆 逐塊點擊翻開石板，睇清每段數值！";
+    } else {
+      const openedVals = blocks.filter((_, idx) => flipped.includes(idx)).map((b) => b.value);
+      const total = openedVals.reduce((s, n) => s + Number(n || 0), 0);
+      sumEl.textContent =
+        flipped.length >= blocks.length
+          ? `✅ 全數翻開：${openedVals.join(" + ")} ＝ ${total}！能量炮台已解鎖！`
+          : `🔍 已翻開部分總和：${openedVals.join(" + ")} ＝ ${total}`;
+    }
+  }
+
+  function flipNumeralBlock(idx) {
+    const q = currentSession.questions[currentSession.currentIndex];
+    if (!q || !q.decodeConfig || currentSession.answeredCurrent) return;
+    if (currentSession.flippedDecodeIndices.includes(idx)) return;
+
+    playTone("pop");
+    currentSession.flippedDecodeIndices.push(idx);
+    const blocks = q.decodeConfig.blocks || [];
+    renderNumeralDecodeArena(q.decodeConfig);
+
+    if (currentSession.flippedDecodeIndices.length >= blocks.length && !currentSession.decodeSolved) {
+      currentSession.decodeSolved = true;
+      playTone("magic");
+      document.getElementById("cannonLockHint").classList.add("hidden");
+      unlockCannons();
+      showToast("🏛️ 石板密碼解鎖！快發射正確答案！");
+    }
+  }
   function finishQuizSession() {
     if (speedTimerInterval) clearInterval(speedTimerInterval);
     playTone("win");
@@ -4018,6 +4364,7 @@
   window.adjustCompassRadius = adjustCompassRadius;
   window.setCompassRadius = setCompassRadius;
   window.drawCompassCircle = drawCompassCircle;
+  window.flipNumeralBlock = flipNumeralBlock;
   window.revealNextHint = revealNextHint;
   window.useFiftyFifty = useFiftyFifty;
   window.useShieldItem = useShieldItem;
