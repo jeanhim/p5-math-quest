@@ -150,6 +150,7 @@
       let solvedCount = 0;
       let puzzle = null;
       let gemDropped = false;
+      let justDroppedGem = false;
       let answered = false;
 
       function buildArcadePuzzle() {
@@ -213,6 +214,7 @@
           puzzle = buildArcadePuzzle();
           gemDropped = true; // 限時挑戰直接啟動齒輪
         }
+        justDroppedGem = false;
         answered = false;
         syncHud();
         render();
@@ -262,6 +264,9 @@
         if (runtime.isDestroyed() || !puzzle) return;
         const p = puzzle;
         const spinCls = gemDropped ? "mg-gear-spin" : "";
+        const chargeCls = justDroppedGem ? " mg-machine-charge" : "";
+        const gemDropCls = justDroppedGem ? " mg-gem-drop" : "";
+        justDroppedGem = false;
 
         const stepArea = !gemDropped
           ? `
@@ -319,7 +324,7 @@
               </span>
             </div>
 
-            <div class="bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 text-white rounded-3xl p-5 sm:p-6 border-2 border-indigo-400/50 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 text-white rounded-3xl p-5 sm:p-6 border-2 border-indigo-400/50 flex flex-col sm:flex-row items-center justify-between gap-4${chargeCls}">
               <div class="flex items-center gap-3">
                 <span class="text-4xl sm:text-5xl inline-block ${spinCls}">⚙️</span>
                 <span class="text-2xl sm:text-3xl inline-block ${spinCls}" style="animation-direction: reverse;">⚙️</span>
@@ -332,7 +337,7 @@
               </div>
               <div class="px-4 py-2.5 rounded-2xl bg-white/10 border border-white/20 text-center shrink-0">
                 <div class="text-[11px] font-bold text-cyan-200">寶石插槽</div>
-                <div class="text-lg font-black text-white">${gemDropped ? `💎 ${p.val}` : "待投入"}</div>
+                <div class="text-lg font-black text-white${gemDropCls}">${gemDropped ? `💎 ${p.val}` : "待投入"}</div>
               </div>
             </div>
 
@@ -347,6 +352,11 @@
           dropBtn.onclick = () => {
             ctx.playTone("magic");
             gemDropped = true;
+            justDroppedGem = true;
+            if (ctx.vfx) {
+              ctx.vfx.burst(50, 40, ["#38BDF8", "#A855F7", "#FACC15"], 10);
+              ctx.vfx.floatText("⚡ 齒輪充能啟動！", "indigo");
+            }
             render();
           };
         }
@@ -363,6 +373,10 @@
               score += gained;
               ctx.playTone(combo >= 2 ? "crit" : "laser");
               syncHud();
+              if (ctx.vfx) {
+                ctx.vfx.burst(50, 48, ["#38BDF8", "#34D399", "#FACC15"], combo >= 2 ? 14 : 10);
+                ctx.vfx.floatText(combo >= 2 ? `🔥 x${combo} ＋${gained} 分！` : `⚙️ ＋${gained} 分！`, "emerald");
+              }
 
               if (ctx.mode === "explore") {
                 render();
@@ -382,6 +396,7 @@
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               btn.disabled = true;
               btn.classList.add("opacity-40", "bg-rose-100");
               setFeedback(
@@ -547,6 +562,7 @@
       let solvedCount = 0;
       let puzzle = null;
       let placedIndices = [];
+      let lastPlacedSlotIdx = -1;
       let verified = false;
 
       function loadPuzzle() {
@@ -556,6 +572,7 @@
             : BLOCK_ARCADE_POOL[Math.floor(Math.random() * BLOCK_ARCADE_POOL.length)];
         puzzle = Object.assign({}, spec, { shuffledTokens: shuffle(spec.tokens) });
         placedIndices = [];
+        lastPlacedSlotIdx = -1;
         verified = false;
         syncHud();
         render();
@@ -618,7 +635,7 @@
                 .map(
                   (tok, slotPos) => `
                     <button type="button" translate="no" data-slot-idx="${slotPos}" ${verified ? "disabled" : ""}
-                      class="mg-alg-slot notranslate px-4 py-2.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 hover:bg-rose-50 font-black text-xl sm:text-2xl text-emerald-950 btn-3d transition">
+                      class="mg-alg-slot notranslate${lastPlacedSlotIdx === slotPos ? " mg-tile-snap" : ""} px-4 py-2.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 hover:bg-rose-50 font-black text-xl sm:text-2xl text-emerald-950 btn-3d transition">
                       ${ctx.formatMathHTML(tok)}
                     </button>
                   `
@@ -674,6 +691,9 @@
               </div>
             `;
 
+        lastPlacedSlotIdx = -1;
+        const forgeCls = verified ? " mg-forge-flash" : "";
+
         container.innerHTML = `
           <div class="space-y-4">
             <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4">
@@ -681,7 +701,7 @@
               <div class="text-lg sm:text-xl font-black text-emerald-950">${ctx.escapeHtml(p.prompt)}</div>
             </div>
 
-            <div class="bg-slate-50 border-2 border-dashed border-indigo-300 rounded-2xl p-4 min-h-[86px] flex flex-wrap items-center justify-center gap-2.5">
+            <div class="bg-slate-50 border-2 border-dashed border-indigo-300 rounded-2xl p-4 min-h-[86px] flex flex-wrap items-center justify-center gap-2.5${forgeCls}">
               ${slotsHtml}
             </div>
             ${previewPillHtml}
@@ -705,6 +725,7 @@
             if (p.maxSlots === 1) {
               ctx.playTone("pop");
               placedIndices = [tokIdx];
+              lastPlacedSlotIdx = 0;
               render();
               return;
             }
@@ -715,6 +736,7 @@
             }
             ctx.playTone("pop");
             placedIndices.push(tokIdx);
+            lastPlacedSlotIdx = placedIndices.length - 1;
             render();
           };
         });
@@ -756,6 +778,10 @@
               ctx.playTone(combo >= 2 ? "crit" : "laser");
               syncHud();
               render();
+              if (ctx.vfx) {
+                ctx.vfx.burst(50, 44, ["#34D399", "#FACC15", "#818CF8"], combo >= 2 ? 14 : 10);
+                ctx.vfx.floatText(combo >= 2 ? `🔥 x${combo} ＋${gained} 分！` : `🧩 簡寫完美！＋${gained} 分`, "emerald");
+              }
               const cleanExpr = currentTokens.join(p.compactJoin ? "" : " ");
               setFeedback(
                 "ok",
@@ -768,6 +794,7 @@
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               const trapMsg = p.traps && p.traps[joinedCompact];
               setFeedback(
                 "warn",
@@ -944,7 +971,7 @@
                     <div translate="no" class="notranslate text-2xl sm:text-3xl font-black text-slate-900">
                       ${ctx.formatMathHTML(p.left.expr)}
                     </div>
-                    <div class="mt-2 text-xs font-black ${answered ? "text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-slate-400 bg-slate-50"} rounded-lg py-1">
+                    <div class="mt-2 text-xs font-black ${answered ? "mg-box-reveal text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-slate-400 bg-slate-50"} rounded-lg py-1">
                       ${answered ? `🔓 揭曉：${p.left.calc} kg` : `📦 未知總重`}
                     </div>
                   </div>
@@ -954,7 +981,7 @@
                     <div translate="no" class="notranslate text-2xl sm:text-3xl font-black text-slate-900">
                       ${ctx.formatMathHTML(p.right.expr)}
                     </div>
-                    <div class="mt-2 text-xs font-black ${answered ? "text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-slate-400 bg-slate-50"} rounded-lg py-1">
+                    <div class="mt-2 text-xs font-black ${answered ? "mg-box-reveal text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-slate-400 bg-slate-50"} rounded-lg py-1">
                       ${answered ? `🔓 揭曉：${p.right.calc} kg` : `📦 未知總重`}
                     </div>
                   </div>
@@ -999,6 +1026,11 @@
               ctx.playTone(combo >= 2 ? "crit" : "win");
               syncHud();
               render();
+              if (ctx.vfx) {
+                const bx = p.winner === "left" ? 28 : p.winner === "right" ? 72 : 50;
+                ctx.vfx.burst(bx, 46, ["#FACC15", "#34D399", "#818CF8"], combo >= 2 ? 14 : 10);
+                ctx.vfx.floatText(combo >= 2 ? `🔥 x${combo} ＋${gained} 分！` : `⚖️ 天平破解！＋${gained} 分`, "gold");
+              }
 
               const activeBtn = container.querySelector(`.mg-balance-btn[data-choice="${p.winner}"]`);
               if (activeBtn) {
@@ -1016,6 +1048,7 @@
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               btn.disabled = true;
               btn.classList.add("opacity-40");
               setFeedback(

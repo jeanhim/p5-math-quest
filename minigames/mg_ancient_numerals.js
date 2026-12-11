@@ -218,6 +218,7 @@
       let solvedCount = 0;
       let puzzle = null;
       let placedIndices = [];
+      let lastPlacedSlotIdx = -1;
       let verified = false;
 
       function loadPuzzle() {
@@ -230,6 +231,7 @@
             ? Object.assign({}, spec, { shuffledTokens: shuffle(spec.tokens) })
             : Object.assign({}, spec, { shuffledOptions: shuffle(spec.options) });
         placedIndices = [];
+        lastPlacedSlotIdx = -1;
         verified = false;
         syncHud();
         render();
@@ -288,7 +290,7 @@
                   .map(
                     (tok, sIdx) => `
                       <button type="button" data-slot-idx="${sIdx}" ${verified ? "disabled" : ""}
-                        class="mg-cheque-slot px-3.5 py-2 rounded-xl border-2 border-amber-500 bg-white hover:bg-rose-50 font-black text-xl text-amber-950 btn-3d transition">
+                        class="mg-cheque-slot${lastPlacedSlotIdx === sIdx ? " mg-tile-snap" : ""} px-3.5 py-2 rounded-xl border-2 border-amber-500 bg-white hover:bg-rose-50 font-black text-xl text-amber-950 btn-3d transition">
                         ${ctx.escapeHtml(tok)}
                       </button>
                     `
@@ -312,13 +314,20 @@
             })
             .join("");
 
+          lastPlacedSlotIdx = -1;
           const preview = placedTokens.length > 0 ? placedTokens.join("") + "元正" : "（未填寫）";
+          const stampHtml = verified
+            ? `<div class="mg-stamp-slam inline-block px-3 py-1 rounded-xl border-2 border-rose-600 text-rose-600 bg-rose-50/95 font-black text-xs sm:text-sm shadow-xs">✅ 已核准簽發</div>`
+            : "";
 
           bodyHtml = `
-            <div class="cheque-paper rounded-3xl p-4 sm:p-5 border-2 border-amber-300 shadow-sm space-y-3">
-              <div class="flex items-center justify-between border-b-2 border-dashed border-amber-300 pb-2">
+            <div class="cheque-paper rounded-3xl p-4 sm:p-5 border-2 border-amber-300 shadow-sm space-y-3 relative overflow-hidden">
+              <div class="flex items-center justify-between border-b-2 border-dashed border-amber-300 pb-2 gap-2 flex-wrap">
                 <span class="font-black text-amber-900 text-sm">🏦 小五冒險銀行 · 現金支票</span>
-                <span translate="no" class="notranslate px-3 py-1 rounded-xl bg-amber-500 text-white font-black text-base sm:text-lg">${ctx.escapeHtml(p.arabicDisplay)}</span>
+                <div class="flex items-center gap-2">
+                  ${stampHtml}
+                  <span translate="no" class="notranslate px-3 py-1 rounded-xl bg-amber-500 text-white font-black text-base sm:text-lg">${ctx.escapeHtml(p.arabicDisplay)}</span>
+                </div>
               </div>
               <div class="text-xs font-bold text-amber-800">大寫金額預覽：<span class="text-base font-black text-slate-900">${ctx.escapeHtml(preview)}</span></div>
               <div class="min-h-[72px] bg-white/85 rounded-2xl border-2 border-dashed border-amber-400 p-3 flex flex-wrap items-center justify-center gap-2">
@@ -334,9 +343,15 @@
             </div>
           `;
         } else {
+          const stampPickHtml = verified
+            ? `<div class="mg-stamp-slam inline-block px-3 py-1 rounded-xl border-2 border-rose-600 text-rose-600 bg-rose-50/95 font-black text-xs sm:text-sm shadow-xs ml-2">✅ 已核准簽發</div>`
+            : "";
           bodyHtml = `
-            <div class="cheque-paper rounded-3xl p-5 border-2 border-amber-300 shadow-sm text-center space-y-2">
-              <div class="text-xs font-black text-amber-700">🏦 支票大寫金額欄</div>
+            <div class="cheque-paper rounded-3xl p-5 border-2 border-amber-300 shadow-sm text-center space-y-2 relative overflow-hidden">
+              <div class="text-xs font-black text-amber-700 flex items-center justify-center flex-wrap gap-1">
+                <span>🏦 支票大寫金額欄</span>
+                ${stampPickHtml}
+              </div>
               <div class="text-2xl sm:text-3xl font-black text-amber-950 tracking-wider bg-white/85 rounded-2xl py-3 px-4 border border-amber-200 inline-block">
                 ${ctx.escapeHtml(p.chequeText)}
               </div>
@@ -400,6 +415,7 @@
               if (placedIndices.includes(idx)) return;
               ctx.playTone("pop");
               placedIndices.push(idx);
+              lastPlacedSlotIdx = placedIndices.length - 1;
               render();
             };
           });
@@ -433,12 +449,17 @@
                 ctx.playTone(combo >= 2 ? "crit" : "laser");
                 syncHud();
                 render();
+                if (ctx.vfx) {
+                  ctx.vfx.burst(50, 40, ["#FBBF24", "#F43F5E", "#34D399"], combo >= 2 ? 14 : 10);
+                  ctx.vfx.floatText(combo >= 2 ? `🔥 x${combo} ＋${gained} 分！` : `🏮 支票核准！＋${gained} 分`, "gold");
+                }
                 setFeedback("ok", `💥 支票簽發成功！「${ctx.escapeHtml(p.target)}元正」（＋${gained} 分）！`);
                 if (ctx.mode === "arcade") runtime.addTimeout(() => loadPuzzle(), 550);
               } else {
                 ctx.playTone("wrong");
                 combo = 0;
                 syncHud();
+                if (ctx.vfx) ctx.vfx.shakeStage();
                 const msg = (p.traps && p.traps[built]) || p.hint;
                 setFeedback("warn", ctx.escapeHtml(msg));
               }
@@ -458,6 +479,10 @@
                 ctx.playTone(combo >= 2 ? "crit" : "laser");
                 syncHud();
                 render();
+                if (ctx.vfx) {
+                  ctx.vfx.burst(50, 42, ["#FBBF24", "#F43F5E", "#34D399"], combo >= 2 ? 14 : 10);
+                  ctx.vfx.floatText(combo >= 2 ? `🔥 x${combo} ＋${gained} 分！` : `🏮 核對無誤！＋${gained} 分`, "gold");
+                }
                 const rightBtn = container.querySelector(`.mg-answer-btn[data-value="${p.answer}"]`);
                 if (rightBtn) {
                   rightBtn.className =
@@ -469,6 +494,7 @@
                 ctx.playTone("wrong");
                 combo = 0;
                 syncHud();
+                if (ctx.vfx) ctx.vfx.shakeStage();
                 btn.disabled = true;
                 btn.classList.add("opacity-40", "bg-rose-100");
                 setFeedback("warn", chosen === p.trap ? p.trapMsg : "唔啱數呀，再逐個數位數一次！");
@@ -531,6 +557,7 @@
       let targetNum = 14;
       let targetRoman = "XIV";
       let forgedSlabs = [];
+      let lastForgedIdx = -1;
       let verified = false;
 
       function loadPuzzle() {
@@ -540,6 +567,7 @@
             : FORGE_ARCADE_TARGETS[Math.floor(Math.random() * FORGE_ARCADE_TARGETS.length)];
         targetRoman = toCanonicalRoman(targetNum);
         forgedSlabs = [];
+        lastForgedIdx = -1;
         verified = false;
         syncHud();
         render();
@@ -610,7 +638,7 @@
                 .map(
                   (s, idx) => `
                     <button type="button" translate="no" data-forged-idx="${idx}" ${verified ? "disabled" : ""}
-                      class="notranslate px-3.5 py-2 rounded-xl border-2 border-emerald-400 bg-emerald-50 font-black text-xl text-emerald-950">
+                      class="notranslate${lastForgedIdx === idx ? " mg-stone-drop" : ""} px-3.5 py-2 rounded-xl border-2 border-emerald-400 bg-emerald-50 font-black text-xl text-emerald-950">
                       ${s.sym}
                     </button>
                   `
@@ -647,6 +675,9 @@
               </div>
             `;
 
+        lastForgedIdx = -1;
+        const glowCls = verified ? " mg-temple-glow border-amber-400 bg-amber-50/40" : " border-indigo-300 bg-slate-50";
+
         container.innerHTML = `
           <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-4">
@@ -658,7 +689,7 @@
               </span>
             </div>
 
-            <div class="bg-slate-50 border-2 border-dashed border-indigo-300 rounded-2xl p-4 min-h-[82px] flex flex-col items-center justify-center gap-2">
+            <div id="mgRomanAltar" class="border-2 border-dashed rounded-2xl p-4 min-h-[82px] flex flex-col items-center justify-center gap-2${glowCls}">
               <div class="flex flex-wrap items-center justify-center gap-2">${forgedBadges}</div>
               ${forgedText ? `<div translate="no" class="notranslate text-xs font-black text-indigo-700">合成石碑：${forgedText}（＝ ${forgedSum}）</div>` : ""}
             </div>
@@ -683,6 +714,7 @@
             if (!found) return;
             ctx.playTone("pop");
             forgedSlabs.push(found);
+            lastForgedIdx = forgedSlabs.length - 1;
             render();
           };
         });
@@ -729,22 +761,29 @@
               ctx.playTone(combo >= 2 ? "crit" : "win");
               syncHud();
               render();
+              if (ctx.vfx) {
+                ctx.vfx.burst(50, 42, ["#FBBF24", "#818CF8", "#FFFFFF"], combo >= 2 ? 14 : 10);
+                ctx.vfx.floatText(combo >= 2 ? `🔥 x${combo} ＋${gained} 分！` : `🏛️ 鑄造成功！＋${gained} 分`, "gold");
+              }
               setFeedback("ok", `🏛️ 鑄造成功！${targetNum} ＝ <span translate="no" class="notranslate">${targetRoman}</span>（＋${gained} 分）！`);
               if (ctx.mode === "arcade") runtime.addTimeout(() => loadPuzzle(), 550);
             } else if (/I{4}|X{4}|C{4}|M{4}/.test(forgedStr)) {
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               setFeedback("warn", "⚠️ 同一個羅馬符號最多連寫 3 次！請改用左減石板（例如 IV、IX、XL、XC、CD、CM）！");
             } else if (sumVal === targetNum) {
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               setFeedback("warn", "⚠️ 總數值啱咗，但順序或寫法唔符合標準羅馬規範！記住由大到小排列並善用左減石板（如 IV、XL、CM）。");
             } else {
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               setFeedback("warn", `目前總值係 ${sumVal}，目標係 ${targetNum}！請再增減或調整石板組合！`);
             }
           };
@@ -901,7 +940,7 @@
                   <div class="bg-white rounded-2xl p-3.5 sm:p-4 border-2 border-amber-300 shadow-sm text-center">
                     <div class="text-[11px] font-black text-amber-700 mb-1">🏮 中國大寫</div>
                     <div class="text-xl sm:text-2xl font-black text-slate-900">${ctx.escapeHtml(p.leftText)}</div>
-                    <div class="mt-2 text-xs font-black ${answered ? "text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-slate-400 bg-slate-50"} rounded-lg py-1">
+                    <div class="mt-2 text-xs font-black ${answered ? "mg-card-flip text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-slate-400 bg-slate-50"} rounded-lg py-1">
                       ${answered ? `🔓 揭曉：${p.leftVal}` : `❓ 待換算`}
                     </div>
                   </div>
@@ -909,7 +948,7 @@
                   <div class="bg-white rounded-2xl p-3.5 sm:p-4 border-2 border-indigo-300 shadow-sm text-center">
                     <div class="text-[11px] font-black text-indigo-600 mb-1">🏛️ 羅馬數字</div>
                     <div translate="no" class="notranslate text-2xl sm:text-3xl font-black text-slate-900 tracking-wide">${ctx.escapeHtml(p.rightRoman)}</div>
-                    <div class="mt-2 text-xs font-black ${answered ? "text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-slate-400 bg-slate-50"} rounded-lg py-1">
+                    <div class="mt-2 text-xs font-black ${answered ? "mg-card-flip text-emerald-700 bg-emerald-50 border border-emerald-200" : "text-slate-400 bg-slate-50"} rounded-lg py-1">
                       ${answered ? `🔓 揭曉：${p.rightVal}` : `❓ 待換算`}
                     </div>
                   </div>
@@ -953,6 +992,11 @@
               ctx.playTone(combo >= 2 ? "crit" : "win");
               syncHud();
               render();
+              if (ctx.vfx) {
+                const bx = p.winner === "left" ? 28 : p.winner === "right" ? 72 : 50;
+                ctx.vfx.burst(bx, 46, ["#FBBF24", "#34D399", "#818CF8"], combo >= 2 ? 14 : 10);
+                ctx.vfx.floatText(combo >= 2 ? `🔥 x${combo} ＋${gained} 分！` : `⚖️ 對決勝利！＋${gained} 分`, "emerald");
+              }
 
               const activeBtn = container.querySelector(`.mg-balance-btn[data-choice="${p.winner}"]`);
               if (activeBtn) {
@@ -965,6 +1009,7 @@
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               btn.disabled = true;
               btn.classList.add("opacity-40");
               setFeedback("warn", `唔啱方向呀！試下先分別將「${ctx.escapeHtml(p.leftText)}」同「<span translate="no" class="notranslate">${ctx.escapeHtml(p.rightRoman)}</span>」拆成阿拉伯數字再比較！`);

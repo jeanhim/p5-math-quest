@@ -793,10 +793,14 @@
         </div>
       </div>
 
-      <div id="miniGameStage" class="bg-white rounded-3xl p-4 sm:p-6 shadow-md border-2 border-indigo-100"></div>
+      <div id="miniGameStageWrap" class="relative overflow-hidden rounded-3xl">
+        <div id="miniGameStage" class="bg-white rounded-3xl p-4 sm:p-6 shadow-md border-2 border-indigo-100 transition-colors"></div>
+        <div id="mgFxLayer" class="absolute inset-0 pointer-events-none z-30 overflow-hidden"></div>
+      </div>
 
-      <div id="miniGameResultPanel" class="hidden max-w-xl mx-auto bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-emerald-200 text-center space-y-5 animate-pop">
-        <div class="text-5xl">🏆</div>
+      <div id="miniGameResultPanel" class="hidden max-w-xl mx-auto bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-emerald-200 text-center space-y-5 animate-pop relative overflow-hidden">
+        <div id="mgConfettiLayer" class="absolute inset-0 pointer-events-none z-20 overflow-hidden"></div>
+        <div id="mgResultTrophy" class="text-5xl inline-block relative z-10">🏆</div>
         <div>
           <h3 id="mgResultHeadline" class="text-2xl font-black text-slate-900">小遊戲完成！</h3>
           <p id="mgResultSubtext" class="text-sm font-bold text-slate-600 mt-1"></p>

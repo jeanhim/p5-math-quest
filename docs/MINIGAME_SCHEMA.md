@@ -52,7 +52,8 @@ window.P5MiniGames.registerTopicGames("p5_fraction_mul", [
 | `ctx.setHud(hud)` | `({ stageText?, scoreText?, comboText?, timeLeft? })` | 更新 `#miniGamePlayView` 頂部 HUD 狀態列（限時模式需定時傳入 `timeLeft` 秒數） |
 | `ctx.recordResult(gameId, mode, score, cleared)` | `(string, string, number, boolean) => void` | 紀錄通關徽章與 60 秒最高分至 `userSave.minigames` |
 | `ctx.getRecord(gameId)` | `(string) => { exploreCleared, bestArcadeScore, plays }` | 讀取該款小遊戲歷史紀錄 |
-| `ctx.finishRun(summary)` | `({ title, subtitle, score, coinsEarned, cleared, detailText })` | 顯示統一的小遊戲結算面板（再玩一次／換一款／返回大廳） |
+| `ctx.vfx` | `{ burst, floatText, shakeStage, confetti }` | 觸發粒子火花、浮動加分字條、舞台震動與結算彩紙 |
+| `ctx.finishRun(summary)` | `({ title, subtitle, score, coinsEarned, cleared, detailText })` | 顯示統一的小遊戲結算面板（含彩紙慶祝與分數滾動） |
 
 ---
 

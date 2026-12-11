@@ -3859,7 +3859,19 @@
     }
   }
 
+  let mgScoreAnimRaf = null;
+
   function unmountActiveMiniGame() {
+    if (mgScoreAnimRaf !== null) {
+      cancelAnimationFrame(mgScoreAnimRaf);
+      mgScoreAnimRaf = null;
+    }
+    const fxEl = document.getElementById("mgFxLayer");
+    if (fxEl) fxEl.innerHTML = "";
+    const confEl = document.getElementById("mgConfettiLayer");
+    if (confEl) confEl.innerHTML = "";
+    const timerWrap = document.getElementById("mgPlayTimerWrap");
+    if (timerWrap) timerWrap.classList.remove("mg-timer-urgent");
     if (activeMiniGame && typeof activeMiniGame.unmount === "function") {
       try {
         activeMiniGame.unmount();
@@ -3995,16 +4007,89 @@
     document.getElementById("miniGameResultPanel").classList.add("hidden");
 
     const stageEl = document.getElementById("miniGameStage");
-    stageEl.classList.remove("hidden");
+    stageEl.classList.remove("hidden", "mg-stage-shake");
     stageEl.innerHTML = "";
+    const fxLayer = document.getElementById("mgFxLayer");
+    if (fxLayer) fxLayer.innerHTML = "";
+    const confLayer = document.getElementById("mgConfettiLayer");
+    if (confLayer) confLayer.innerHTML = "";
 
     document.getElementById("mgPlayTitle").textContent = `${game.icon || "🎮"} ${game.title}`;
     document.getElementById("mgPlayModePill").textContent =
       activeMiniGameMode === "explore" ? "🧩 探索闖關" : "⚡ 60 秒限時挑戰";
-    document.getElementById("mgPlayTimerWrap").classList.toggle("hidden", activeMiniGameMode !== "arcade");
+    const timerWrapEl = document.getElementById("mgPlayTimerWrap");
+    timerWrapEl.classList.toggle("hidden", activeMiniGameMode !== "arcade");
+    timerWrapEl.classList.remove("mg-timer-urgent");
     document.getElementById("mgPlayTimer").textContent = "60";
     document.getElementById("mgPlayCombo").classList.add("hidden");
     document.getElementById("mgPlayScore").textContent = "0 分";
+
+    let prevScoreText = "0 分";
+    let prevComboText = "";
+
+    const vfx = {
+      burst(xPct = 50, yPct = 45, colors, count = 10) {
+        const layer = document.getElementById("mgFxLayer");
+        if (!layer) return;
+        const palette = Array.isArray(colors) && colors.length > 0
+          ? colors
+          : ["#FACC15", "#34D399", "#38BDF8", "#F472B6"];
+        for (let i = 0; i < count; i++) {
+          const spark = document.createElement("span");
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+          const dist = 26 + Math.random() * 48;
+          spark.className = "fx-spark";
+          spark.style.left = `${xPct}%`;
+          spark.style.top = `${yPct}%`;
+          spark.style.background = palette[i % palette.length];
+          spark.style.boxShadow = `0 0 8px ${palette[i % palette.length]}`;
+          spark.style.setProperty("--tx", `${Math.round(Math.cos(angle) * dist)}px`);
+          spark.style.setProperty("--ty", `${Math.round(Math.sin(angle) * dist)}px`);
+          layer.appendChild(spark);
+          setTimeout(() => spark.remove(), 600);
+        }
+      },
+      floatText(text, tone = "gold") {
+        const layer = document.getElementById("mgFxLayer");
+        if (!layer || !text) return;
+        const tones = {
+          gold: "bg-gradient-to-r from-amber-500 to-orange-500 text-white border-2 border-yellow-200",
+          emerald: "bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-2 border-emerald-200",
+          indigo: "bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-2 border-indigo-200",
+          rose: "bg-gradient-to-r from-rose-500 to-pink-600 text-white border-2 border-rose-200"
+        };
+        const pill = document.createElement("div");
+        pill.className = `mg-fx-float ${tones[tone] || tones.gold}`;
+        pill.textContent = text;
+        layer.appendChild(pill);
+        setTimeout(() => pill.remove(), 900);
+      },
+      shakeStage() {
+        const st = document.getElementById("miniGameStage");
+        if (!st) return;
+        st.classList.remove("mg-stage-shake");
+        void st.offsetWidth;
+        st.classList.add("mg-stage-shake");
+        setTimeout(() => st.classList.remove("mg-stage-shake"), 400);
+      },
+      confetti() {
+        const layer = document.getElementById("mgConfettiLayer");
+        if (!layer) return;
+        layer.innerHTML = "";
+        const colors = ["#FACC15", "#34D399", "#38BDF8", "#F472B6", "#A78BFA", "#FB923C"];
+        for (let i = 0; i < 24; i++) {
+          const piece = document.createElement("span");
+          piece.className = "mg-confetti-piece";
+          piece.style.left = `${4 + Math.round(Math.random() * 92)}%`;
+          piece.style.background = colors[i % colors.length];
+          piece.style.setProperty("--cx", `${Math.round((Math.random() - 0.5) * 140)}px`);
+          piece.style.setProperty("--cr", `${Math.round((Math.random() - 0.5) * 720)}deg`);
+          piece.style.setProperty("--cd", `${Math.round(Math.random() * 260)}ms`);
+          layer.appendChild(piece);
+          setTimeout(() => piece.remove(), 1850);
+        }
+      }
+    };
 
     const ctx = {
       mode: activeMiniGameMode,
@@ -4012,6 +4097,7 @@
       escapeHtml,
       playTone,
       showToast,
+      vfx,
       awardCoins(amount) {
         const n = Math.max(0, Math.floor(Number(amount) || 0));
         userSave.coins += n;
@@ -4025,17 +4111,33 @@
           document.getElementById("mgPlayStage").textContent = hud.stageText;
         }
         if (hud.scoreText !== undefined) {
-          document.getElementById("mgPlayScore").textContent = hud.scoreText;
+          const scoreEl = document.getElementById("mgPlayScore");
+          scoreEl.textContent = hud.scoreText;
+          if (hud.scoreText !== prevScoreText && hud.scoreText !== "0 分") {
+            scoreEl.classList.remove("mg-hud-pop");
+            void scoreEl.offsetWidth;
+            scoreEl.classList.add("mg-hud-pop");
+          }
+          prevScoreText = hud.scoreText;
         }
         const comboEl = document.getElementById("mgPlayCombo");
         if (hud.comboText) {
           comboEl.textContent = hud.comboText;
           comboEl.classList.remove("hidden");
+          if (hud.comboText !== prevComboText) {
+            comboEl.classList.remove("mg-hud-pop");
+            void comboEl.offsetWidth;
+            comboEl.classList.add("mg-hud-pop");
+          }
+          prevComboText = hud.comboText;
         } else {
           comboEl.classList.add("hidden");
+          prevComboText = "";
         }
         if (typeof hud.timeLeft === "number") {
-          document.getElementById("mgPlayTimer").textContent = String(Math.max(0, Math.floor(hud.timeLeft)));
+          const sec = Math.max(0, Math.floor(hud.timeLeft));
+          document.getElementById("mgPlayTimer").textContent = String(sec);
+          timerWrapEl.classList.toggle("mg-timer-urgent", sec > 0 && sec <= 10);
         }
       },
       getRecord(gId) {
@@ -4060,13 +4162,38 @@
         playTone("win");
         stageEl.classList.add("hidden");
         const panel = document.getElementById("miniGameResultPanel");
+        const targetScore = Math.max(0, Math.round(Number(summary.score) || 0));
+        const scoreEl = document.getElementById("mgResultScore");
+        const trophyEl = document.getElementById("mgResultTrophy");
         document.getElementById("mgResultHeadline").textContent = summary.title || "挑戰完成！";
         document.getElementById("mgResultSubtext").textContent = summary.subtitle || "";
-        document.getElementById("mgResultScore").textContent = `${summary.score || 0} 分`;
+        scoreEl.textContent = targetScore <= 0 ? "0 分" : "0 分";
         document.getElementById("mgResultCoins").textContent = `+${summary.coinsEarned || 0} 🪙`;
         document.getElementById("mgResultStatus").textContent = summary.cleared ? "已通關 ✅" : "繼續加油 💪";
         document.getElementById("mgResultDetail").textContent = summary.detailText || "";
         panel.classList.remove("hidden");
+
+        if (trophyEl) {
+          trophyEl.classList.remove("mg-trophy-bounce");
+          void trophyEl.offsetWidth;
+          trophyEl.classList.add("mg-trophy-bounce");
+        }
+        vfx.confetti();
+
+        if (targetScore > 0) {
+          const startTs = performance.now();
+          const duration = 450;
+          const stepRoll = (now) => {
+            const prog = Math.min(1, (now - startTs) / duration);
+            scoreEl.textContent = `${Math.round(targetScore * prog)} 分`;
+            if (prog < 1) {
+              mgScoreAnimRaf = requestAnimationFrame(stepRoll);
+            } else {
+              mgScoreAnimRaf = null;
+            }
+          };
+          mgScoreAnimRaf = requestAnimationFrame(stepRoll);
+        }
       }
     };
 

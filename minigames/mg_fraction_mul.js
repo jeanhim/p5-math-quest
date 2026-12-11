@@ -173,6 +173,7 @@
       let step = 1; // 1 = corn, 2 = berry, 3 = pick reduced fraction
       let cornSet = new Set();
       let berrySet = new Set();
+      let lastToggledAnts = new Set();
       let answeredStep3 = false;
       let optionChoices = null;
 
@@ -209,6 +210,7 @@
         step = 1;
         cornSet = new Set();
         berrySet = new Set();
+        lastToggledAnts = new Set();
         answeredStep3 = false;
         optionChoices = buildAnswerOptions(reduced.num, reduced.den, needBerry, total);
         syncHud();
@@ -290,10 +292,11 @@
             if (disabled) {
               cellClass += " mg-ant-dim opacity-30 cursor-not-allowed";
             }
+            const happyCls = lastToggledAnts.has(idx) ? " mg-ant-happy" : "";
 
             cellsHtml += `
               <button type="button" data-ant-idx="${idx}" ${disabled ? "disabled" : ""}
-                class="${cellClass} rounded-2xl border-2 p-2 flex flex-col items-center justify-center gap-0.5 transition btn-3d">
+                class="${cellClass}${happyCls} rounded-2xl border-2 p-2 flex flex-col items-center justify-center gap-0.5 transition btn-3d">
                 <span class="text-xl sm:text-2xl leading-none">🐜</span>
                 <span class="text-xs font-black leading-none">${foodBadge}</span>
               </button>
@@ -381,6 +384,7 @@
             `
             : "";
 
+        lastToggledAnts = new Set();
         container.innerHTML = `
           <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3.5">
@@ -408,12 +412,22 @@
             const idx = Number(btn.getAttribute("data-ant-idx"));
             ctx.playTone("pop");
             if (step === 1) {
-              if (cornSet.has(idx)) cornSet.delete(idx);
-              else cornSet.add(idx);
+              if (cornSet.has(idx)) {
+                cornSet.delete(idx);
+                lastToggledAnts = new Set();
+              } else {
+                cornSet.add(idx);
+                lastToggledAnts = new Set([idx]);
+              }
               render();
             } else if (step === 2 && cornSet.has(idx)) {
-              if (berrySet.has(idx)) berrySet.delete(idx);
-              else berrySet.add(idx);
+              if (berrySet.has(idx)) {
+                berrySet.delete(idx);
+                lastToggledAnts = new Set();
+              } else {
+                berrySet.add(idx);
+                lastToggledAnts = new Set([idx]);
+              }
               render();
             }
           };
@@ -430,12 +444,14 @@
             if (step === 1) {
               const allSelected = rowIndices.every((i) => cornSet.has(i));
               rowIndices.forEach((i) => (allSelected ? cornSet.delete(i) : cornSet.add(i)));
+              lastToggledAnts = allSelected ? new Set() : new Set(rowIndices);
               render();
             } else if (step === 2) {
               const eligible = rowIndices.filter((i) => cornSet.has(i));
               if (eligible.length === 0) return;
               const allBerry = eligible.every((i) => berrySet.has(i));
               eligible.forEach((i) => (allBerry ? berrySet.delete(i) : berrySet.add(i)));
+              lastToggledAnts = allBerry ? new Set() : new Set(eligible);
               render();
             }
           };
@@ -455,12 +471,18 @@
           c1.onclick = () => {
             if (cornSet.size === p.needCorn) {
               ctx.playTone("magic");
+              lastToggledAnts = new Set(cornSet);
+              if (ctx.vfx) {
+                ctx.vfx.burst(50, 48, ["#FBBF24", "#F59E0B", "#FFFFFF"], 10);
+                ctx.vfx.floatText("🌽 粟米派發成功！", "gold");
+              }
               step = 2;
               render();
             } else {
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               setFeedback(
                 "warn",
                 `再數一數！全部有 ${p.total} 隻螞蟻，平均分成 ${p.innerD} 份（每份 ${p.total / p.innerD} 隻），取 ${p.innerN} 份應該係 ${p.needCorn} 隻喔！`
@@ -474,12 +496,18 @@
           c2.onclick = () => {
             if (berrySet.size === p.needBerry) {
               ctx.playTone("magic");
+              lastToggledAnts = new Set(berrySet);
+              if (ctx.vfx) {
+                ctx.vfx.burst(50, 48, ["#34D399", "#FB7185", "#FFFFFF"], 12);
+                ctx.vfx.floatText("🍓 雙重美食達成！", "emerald");
+              }
               step = 3;
               render();
             } else {
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               setFeedback(
                 "warn",
                 `留意係從「已有 🌽 嘅 ${p.needCorn} 隻螞蟻」入面分！分成 ${p.outerD} 份、取 ${p.outerN} 份，應選 ${p.needBerry} 隻喔！`
@@ -500,6 +528,10 @@
               score += gained;
               ctx.playTone(combo >= 2 ? "crit" : "laser");
               syncHud();
+              if (ctx.vfx) {
+                ctx.vfx.burst(50, 52, ["#34D399", "#FACC15", "#38BDF8"], combo >= 2 ? 14 : 10);
+                ctx.vfx.floatText(combo >= 2 ? `🔥 x${combo} ＋${gained} 分！` : `💥 ＋${gained} 分！`, combo >= 2 ? "gold" : "emerald");
+              }
 
               if (ctx.mode === "explore") {
                 btn.className =
@@ -521,6 +553,7 @@
               syncHud();
               btn.disabled = true;
               btn.classList.add("opacity-50", "bg-amber-100");
+              if (ctx.vfx) ctx.vfx.shakeStage();
               setFeedback(
                 "warn",
                 `⚠️ ${ctx.formatMathHTML(p.rawFracStr)} 係啱嘅份數，不過題目要求「約至最簡」喔！試下分子分母一齊除以 ${gcd(p.needBerry, p.total)}！`
@@ -531,6 +564,7 @@
               syncHud();
               btn.disabled = true;
               btn.classList.add("opacity-40", "bg-rose-100");
+              if (ctx.vfx) ctx.vfx.shakeStage();
               setFeedback(
                 "warn",
                 `再計下：全部 ${p.total} 隻中有 ${p.needBerry} 隻拎到 🌽🍓，寫成分數係 ${ctx.formatMathHTML(p.rawFracStr)}，再約至最簡！`
@@ -614,6 +648,7 @@
       let pickCols = 1;
       let pickRows = 1;
       let sliceVerified = false;
+      let justSliced = false;
       let answered = false;
       let optionChoices = null;
 
@@ -646,6 +681,7 @@
         pickCols = 1;
         pickRows = 1;
         sliceVerified = false;
+        justSliced = false;
         answered = false;
         optionChoices = buildAnswerOptions(reduced.num, reduced.den, rawNum, rawDen);
         syncHud();
@@ -708,7 +744,7 @@
             let cls = "mg-choc-cell bg-stone-100 border-stone-300 text-stone-400";
             let label = "";
             if (inCol && inRow) {
-              cls = "mg-choc-overlap bg-gradient-to-br from-amber-300 to-rose-400 border-rose-500 text-white shadow-inner";
+              cls = "mg-choc-overlap mg-cell-shimmer bg-gradient-to-br from-amber-300 to-rose-400 border-rose-500 text-white shadow-inner";
               label = "✨";
             } else if (inCol) {
               cls = "mg-choc-col bg-amber-200/80 border-amber-400 text-amber-900";
@@ -770,6 +806,9 @@
             `
             : "";
 
+        const knifeFlashHtml = justSliced ? `<div class="mg-knife-flash pointer-events-none"></div>` : "";
+        justSliced = false;
+
         container.innerHTML = `
           <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5">
@@ -782,7 +821,8 @@
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-              <div class="md:col-span-7 bg-stone-50 rounded-2xl p-3.5 border-2 border-stone-200">
+              <div class="md:col-span-7 bg-stone-50 rounded-2xl p-3.5 border-2 border-stone-200 relative overflow-hidden">
+                ${knifeFlashHtml}
                 <div class="grid gap-1.5" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">
                   ${cellsHtml}
                 </div>
@@ -827,6 +867,7 @@
             } else if (act === "prows-inc") {
               pickRows = Math.min(rows, pickRows + 1);
             }
+            justSliced = true;
             render();
           };
         });
@@ -837,6 +878,7 @@
             ctx.playTone("pop");
             pickRows = Number(cell.getAttribute("data-choc-r")) + 1;
             pickCols = Number(cell.getAttribute("data-choc-c")) + 1;
+            justSliced = true;
             render();
           };
         });
@@ -852,11 +894,16 @@
             if (directMatch || swappedMatch) {
               ctx.playTone("magic");
               sliceVerified = true;
+              if (ctx.vfx) {
+                ctx.vfx.burst(42, 48, ["#FBBF24", "#FB7185", "#FFFFFF"], 12);
+                ctx.vfx.floatText("🔪 面積切分成功！", "gold");
+              }
               render();
             } else {
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               setFeedback(
                 "warn",
                 `切分未完全符合喔！要表現 ${ctx.formatMathHTML(p.aStr + " × " + p.bStr)}，需要把直方向切 ${p.aDen} 份選 ${p.aNum} 份，橫方向切 ${p.bDen} 份選 ${p.bNum} 份！`
@@ -877,6 +924,10 @@
               score += gained;
               ctx.playTone(combo >= 2 ? "crit" : "laser");
               syncHud();
+              if (ctx.vfx) {
+                ctx.vfx.burst(50, 50, ["#FACC15", "#F97316", "#34D399"], combo >= 2 ? 14 : 10);
+                ctx.vfx.floatText(combo >= 2 ? `🔥 x${combo} ＋${gained} 分！` : `🍫 ＋${gained} 分！`, "gold");
+              }
 
               if (ctx.mode === "explore") {
                 btn.className =
@@ -908,6 +959,7 @@
               syncHud();
               btn.disabled = true;
               btn.classList.add("opacity-40", "bg-rose-100");
+              if (ctx.vfx) ctx.vfx.shakeStage();
               setFeedback(
                 "warn",
                 `數下金色重疊有 ${overlapCells} 格、總共有 ${totalCells} 格，寫出 ${ctx.formatMathHTML(p.rawFracStr)} 再約簡試試！`
@@ -1035,6 +1087,7 @@
 
       let puzzle = null;
       let slots = [];
+      let lastSnappedSlot = -1;
       let verified = false;
       let showBars = false;
 
@@ -1087,6 +1140,7 @@
           maxVal: Math.max(...cardsWithMeta.map((c) => c.val))
         };
         slots = new Array(puzzle.cards.length).fill(null);
+        lastSnappedSlot = -1;
         verified = false;
         showBars = false;
         syncHud();
@@ -1156,7 +1210,7 @@
                 ? `
                   <div class="w-full mt-2 space-y-1">
                     <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
-                      <div class="mg-scale-bar-fill h-full ${barColor} rounded-full" style="width: ${barWidthPct}%"></div>
+                      <div class="mg-scale-bar-fill h-full ${barColor} rounded-full" style="width: ${barWidthPct}%; transition-delay: ${i * 90}ms"></div>
                     </div>
                     <div class="text-[11px] font-black text-slate-500">
                       ${card.val < 1 ? "縮細 (< 1 倍)" : card.val === 1 ? "保持不變 (× 1)" : "放大 (> 1 倍)"}
@@ -1165,9 +1219,10 @@
                 `
                 : "";
 
+            const snapCls = lastSnappedSlot === i ? " mg-card-snap" : "";
             return `
               <button type="button" data-slot-idx="${i}" ${verified || !card ? "disabled" : ""}
-                class="mg-scale-slot min-h-[86px] rounded-2xl border-2 p-3 flex flex-col items-center justify-center transition ${
+                class="mg-scale-slot${snapCls} min-h-[86px] rounded-2xl border-2 p-3 flex flex-col items-center justify-center transition ${
                   card
                     ? verified
                       ? "bg-emerald-50 border-emerald-400 text-emerald-950"
@@ -1225,6 +1280,7 @@
               </div>
             `;
 
+        lastSnappedSlot = -1;
         container.innerHTML = `
           <div class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-3.5">
@@ -1261,6 +1317,7 @@
             if (!card || emptyIdx < 0) return;
             ctx.playTone("pop");
             slots[emptyIdx] = card;
+            lastSnappedSlot = emptyIdx;
             showBars = false;
             render();
           };
@@ -1309,6 +1366,10 @@
               ctx.playTone(combo >= 2 ? "crit" : "win");
               syncHud();
               render();
+              if (ctx.vfx) {
+                ctx.vfx.burst(50, 42, ["#818CF8", "#34D399", "#FACC15"], combo >= 2 ? 14 : 10);
+                ctx.vfx.floatText(combo >= 2 ? `🔥 x${combo} ＋${gained} 分！` : `⚖️ 數感滿分！＋${gained} 分`, "indigo");
+              }
               setFeedback(
                 "ok",
                 `⚖️ 排序完全正確！睇下長度條：乘真分數（&lt; 1）會縮細、乘 1 不變、乘帶分數（&gt; 1）會放大！（＋${gained} 分）`
@@ -1320,6 +1381,7 @@
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
+              if (ctx.vfx) ctx.vfx.shakeStage();
               render();
               setFeedback(
                 "warn",
