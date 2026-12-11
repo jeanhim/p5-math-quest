@@ -97,6 +97,34 @@
     return out;
   }
 
+  const ROMAN_CHAR_VAL = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+  const VALID_SUBTRACTIVE_PAIRS = { IV: 4, IX: 9, XL: 40, XC: 90, CD: 400, CM: 900 };
+
+  function evaluateRomanSequence(str) {
+    let total = 0;
+    let illegalPair = null;
+    let i = 0;
+    while (i < str.length) {
+      const curr = ROMAN_CHAR_VAL[str[i]] || 0;
+      const next = i + 1 < str.length ? (ROMAN_CHAR_VAL[str[i + 1]] || 0) : 0;
+      if (next > curr) {
+        const pair = str[i] + str[i + 1];
+        if (Object.prototype.hasOwnProperty.call(VALID_SUBTRACTIVE_PAIRS, pair)) {
+          total += VALID_SUBTRACTIVE_PAIRS[pair];
+          i += 2;
+        } else {
+          if (!illegalPair) illegalPair = pair;
+          total += next - curr;
+          i += 2;
+        }
+      } else {
+        total += curr;
+        i += 1;
+      }
+    }
+    return { total, illegalPair };
+  }
+
   // =========================================================================
   // 小遊戲 1：🏮 小小銀行支票寫大寫（中阿雙向轉換）
   // =========================================================================
@@ -588,7 +616,9 @@
       function render() {
         if (runtime.isDestroyed()) return;
         const forgedText = forgedSlabs.map((s) => s.sym).join("");
-        const forgedSum = forgedSlabs.reduce((sum, s) => sum + s.val, 0);
+        const evalRes = evaluateRomanSequence(forgedText);
+        const forgedSum = evalRes.total;
+        const hasIllegalPair = Boolean(evalRes.illegalPair);
 
         const slabTrayHtml = ROMAN_SLABS.map(
           (item) => `
@@ -654,13 +684,19 @@
                 請用最標準的羅馬數字寫法鑄造：<span translate="no" class="notranslate text-2xl sm:text-3xl text-indigo-700 ml-1">${targetNum}</span>
               </div>
               <span class="px-3 py-1 rounded-full bg-white border border-indigo-300 text-indigo-800 text-xs font-black">
-                目前鑄造總值：${forgedSum}
+                目前鑄造總值：${hasIllegalPair ? `⚠️ 無效左減（${ctx.escapeHtml(evalRes.illegalPair)}）` : forgedSum}
               </span>
             </div>
 
             <div class="bg-slate-50 border-2 border-dashed border-indigo-300 rounded-2xl p-4 min-h-[82px] flex flex-col items-center justify-center gap-2">
               <div class="flex flex-wrap items-center justify-center gap-2">${forgedBadges}</div>
-              ${forgedText ? `<div translate="no" class="notranslate text-xs font-black text-indigo-700">合成石碑：${forgedText}（＝ ${forgedSum}）</div>` : ""}
+              ${
+                forgedText
+                  ? hasIllegalPair
+                    ? `<div translate="no" class="notranslate text-xs font-black text-rose-700">合成石碑：${forgedText}（⚠️ 含無效左減組合 ${ctx.escapeHtml(evalRes.illegalPair)}）</div>`
+                    : `<div translate="no" class="notranslate text-xs font-black text-indigo-700">合成石碑：${forgedText}（＝ ${forgedSum}）</div>`
+                  : ""
+              }
             </div>
 
             <div class="bg-amber-50/50 border border-amber-200 rounded-2xl p-3.5 space-y-2">
@@ -718,7 +754,8 @@
           checkBtn.onclick = () => {
             if (forgedSlabs.length === 0 || verified) return;
             const forgedStr = forgedSlabs.map((s) => s.sym).join("");
-            const sumVal = forgedSlabs.reduce((sum, s) => sum + s.val, 0);
+            const evalRes = evaluateRomanSequence(forgedStr);
+            const sumVal = evalRes.total;
 
             if (forgedStr === targetRoman) {
               verified = true;
@@ -731,11 +768,21 @@
               render();
               setFeedback("ok", `🏛️ 鑄造成功！${targetNum} ＝ <span translate="no" class="notranslate">${targetRoman}</span>（＋${gained} 分）！`);
               if (ctx.mode === "arcade") runtime.addTimeout(() => loadPuzzle(), 550);
+            } else if (evalRes.illegalPair) {
+              ctx.playTone("wrong");
+              combo = 0;
+              syncHud();
+              setFeedback("warn", `⚠️「<span translate="no" class="notranslate">${ctx.escapeHtml(evalRes.illegalPair)}</span>」唔係合法羅馬左減寫法！只有 IV、IX、XL、XC、CD、CM 六款左減組合可以用呀！`);
             } else if (/I{4}|X{4}|C{4}|M{4}/.test(forgedStr)) {
               ctx.playTone("wrong");
               combo = 0;
               syncHud();
               setFeedback("warn", "⚠️ 同一個羅馬符號最多連寫 3 次！請改用左減石板（例如 IV、IX、XL、XC、CD、CM）！");
+            } else if (/V{2}|L{2}|D{2}/.test(forgedStr)) {
+              ctx.playTone("wrong");
+              combo = 0;
+              syncHud();
+              setFeedback("warn", "⚠️ 符號 V（5）、L（50）、D（500）唔可以重複連寫！請改用更大型嘅基本符號（如 X、C、M）。");
             } else if (sumVal === targetNum) {
               ctx.playTone("wrong");
               combo = 0;

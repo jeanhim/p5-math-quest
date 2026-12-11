@@ -639,14 +639,16 @@ button {
 }
 
 .cheque-paper {
-  background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 55%, #FFFDF7 100%);
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(217, 119, 6, 0.06) 0px,
-    rgba(217, 119, 6, 0.06) 1px,
-    transparent 1px,
-    transparent 24px
-  );
+  background-color: #FFFBEB;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(217, 119, 6, 0.06) 0px,
+      rgba(217, 119, 6, 0.06) 1px,
+      transparent 1px,
+      transparent 24px
+    ),
+    linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 55%, #FFFDF7 100%);
 }
 
 
