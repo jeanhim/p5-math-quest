@@ -41,14 +41,15 @@
 4\. 盡量為每個課題設計至少一種專屬互動機制（如：約簡斬擊、方格塗色、圖形分割拖拉），避免純粹文字四選一。
 
 
-## 4. 版本控制與 Netlify／Cloudflare Pages 雙平台自動發佈流程
-- 本專案的 GitHub 遠端儲存庫（`origin`：`jeanhim/p5-math-quest` 的 `main` 分支）已同時連結 **Netlify** 及 **Cloudflare Pages** 自動部署。
-- 每當新增數學課題卡帶、修改題庫或更新介面後，只要使用者指示「發佈」、「上傳」或「更新網站」，Agent 必須自動在終端機執行 `git add .`、`git commit -m "更新內容簡述"` 及 `git push origin main`；推送一次至 `origin/main` 即會同步觸發 Netlify 與 Cloudflare Pages 兩邊即時更新（專案維持純靜態根目錄 `/` 結構，無需額外建置步驟，確保雙平台版本完全一致）。
+## 4. 版本控制與 Cloudflare 自動發佈流程
+- 本專案的 GitHub 遠端儲存庫（`origin`：`jeanhim/p5-math-quest` 的 `main` 分支）連結 **Cloudflare** 自動部署（專案 `p5-math-quest`）。
+- **Netlify 已停用：** 根目錄 `netlify.toml` 設有 `ignore = "exit 0"`，Netlify 會略過所有建置，Agent 不再需要（亦不應）為 Netlify 作任何發佈或驗證；切勿刪除 `netlify.toml`，除非使用者明確要求重新啟用 Netlify。
+- 每當新增數學課題卡帶、修改題庫或更新介面後，只要使用者指示「發佈」、「上傳」或「更新網站」，Agent 必須自動在終端機執行 `git add .`、`git commit -m "更新內容簡述"` 及 `git push origin main`（如直接推送 `main` 被拒，則推送功能分支並開 Pull Request）；合併至 `origin/main` 即會觸發 Cloudflare 即時更新（專案維持純靜態根目錄 `/` 結構，無需額外建置步驟）。
 
 ## 5. 自動化 QA 巡檢與雙 Agent 修復閉環
 - **分工機制：** 本專案設有「QA 測試腳本（負責定時巡檢線上網址）」與「主開發 Agent（負責修復錯誤與更新網站）」，雙方透過根目錄的 `BUG_REPORT.md` 交接。
-- **報告格式：** 若線上網址 `https://p5mathquest.netlify.app/` 出現 Console 報錯、資源載入失敗（404）或關卡無法操作，`BUG_REPORT.md` 會記錄 `STATUS: FAILED`、發生時間、重現步驟及具體錯誤訊息。
-- **自動修復原則：** 每當使用者要求「檢查錯誤報告」或發現 `BUG_REPORT.md` 狀態為 `FAILED` 時，主開發 Agent 必須優先根據報告內容定位並修復程式碼，確認無誤後執行 `git push` 同步至 Netlify 及 Cloudflare Pages，最後將 `BUG_REPORT.md` 更新為 `STATUS: RESOLVED`。
+- **報告格式：** 若線上網址 `https://p5-math-quest.jeanhim.workers.dev/` 出現 Console 報錯、資源載入失敗（404）或關卡無法操作，`BUG_REPORT.md` 會記錄 `STATUS: FAILED`、發生時間、重現步驟及具體錯誤訊息。
+- **自動修復原則：** 每當使用者要求「檢查錯誤報告」或發現 `BUG_REPORT.md` 狀態為 `FAILED` 時，主開發 Agent 必須優先根據報告內容定位並修復程式碼，確認無誤後執行 `git push` 同步至 Cloudflare，最後將 `BUG_REPORT.md` 更新為 `STATUS: RESOLVED`。
 
 ## 6. 學生進度保護與向下相容守則
 - **嚴禁重置進度：** 所有更新必須向下相容現有 `localStorage` 鍵名（`p5_math_quest_rpg_v3`）與資料結構，嚴禁在初始化或改版時重置學生的星數、金幣與錯題紀錄。

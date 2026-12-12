@@ -1,6 +1,6 @@
 """
 P5-Math-Quest 自動化 QA 巡檢腳本
-模擬 iPad 視窗巡檢 https://p5mathquest.netlify.app/，
+模擬 iPad 視窗巡檢 https://p5-math-quest.jeanhim.workers.dev/，
 並將結果覆寫至根目錄 BUG_REPORT.md。
 """
 
@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
 
-TARGET_URL = "https://p5mathquest.netlify.app/"
+TARGET_URL = "https://p5-math-quest.jeanhim.workers.dev/"
 REPORT_PATH = Path(__file__).resolve().parent / "BUG_REPORT.md"
 IPAD_VIEWPORT = {"width": 820, "height": 1180}
 
