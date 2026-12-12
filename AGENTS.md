@@ -48,7 +48,7 @@
 
 ## 5. 自動化 QA 巡檢與雙 Agent 修復閉環
 - **分工機制：** 本專案設有「QA 測試腳本（負責定時巡檢線上網址）」與「主開發 Agent（負責修復錯誤與更新網站）」，雙方透過根目錄的 `BUG_REPORT.md` 交接。
-- **報告格式：** 若線上網址 `https://p5mathquest.netlify.app/` 出現 Console 報錯、資源載入失敗（404）或關卡無法操作，`BUG_REPORT.md` 會記錄 `STATUS: FAILED`、發生時間、重現步驟及具體錯誤訊息。
+- **報告格式：** 若線上網址 `https://p5-math-quest.jeanhim.workers.dev/` 出現 Console 報錯、資源載入失敗（404）或關卡無法操作，`BUG_REPORT.md` 會記錄 `STATUS: FAILED`、發生時間、重現步驟及具體錯誤訊息。
 - **自動修復原則：** 每當使用者要求「檢查錯誤報告」或發現 `BUG_REPORT.md` 狀態為 `FAILED` 時，主開發 Agent 必須優先根據報告內容定位並修復程式碼，確認無誤後執行 `git push` 同步至 Cloudflare，最後將 `BUG_REPORT.md` 更新為 `STATUS: RESOLVED`。
 
 ## 6. 學生進度保護與向下相容守則

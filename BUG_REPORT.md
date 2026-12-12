@@ -2,7 +2,7 @@
 
 STATUS: PASSED
 - **巡檢時間：** 2026-12-06 21:11:40
-- **目標網址：** https://p5mathquest.netlify.app/
+- **目標網址：** https://p5-math-quest.jeanhim.workers.dev/
 - **模擬裝置：** iPad (820x1180, Touch)
 
 ## 檢測項目摘要
