@@ -1,0 +1,6 @@
+# 已停用 Netlify 自動部署：正式網站只經 Cloudflare 發佈。
+# ignore 指令回傳 0 = 每次都「略過」建置，Netlify 網址停留喺最後一個版本。
+# 如要重新啟用 Netlify，刪除本檔即可。
+[build]
+  publish = "."
+  ignore = "exit 0"
