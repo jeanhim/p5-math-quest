@@ -1,0 +1,32 @@
+name: Build Tailwind CSS
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "index.html"
+      - "assets/engine.js"
+      - "minigames/**"
+      - "data/**"
+      - "tools/tailwind.*"
+      - ".github/workflows/build-tailwind.yml"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compile purged Tailwind (v3, same as former Play CDN)
+        run: npx --yes tailwindcss@3.4.17 -c tools/tailwind.config.js -i tools/tailwind.src.css -o assets/tailwind.css --minify
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- assets/tailwind.css && git ls-files --error-unmatch assets/tailwind.css >/dev/null 2>&1; then
+            echo "tailwind.css up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/tailwind.css
+          git commit -m "chore: rebuild assets/tailwind.css [skip ci]"
+          git push
