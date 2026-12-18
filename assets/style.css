@@ -581,7 +581,7 @@ button {
   .mg-ant-happy, .mg-knife-flash, .mg-cell-shimmer, .mg-card-snap,
   .mg-gem-drop, .mg-machine-charge, .mg-tile-snap, .mg-forge-flash,
   .mg-box-reveal, .mg-stamp-slam, .mg-stone-drop, .mg-temple-glow,
-  .mg-card-flip {
+  .mg-card-flip, .rpg-node-current, .rpg-hero-pawn, .rpg-levelup-toast {
     animation-duration: 0.01ms !important;
   }
 }
@@ -874,11 +874,202 @@ button {
   animation: mgCardFlip 0.48s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* -------------------------------------------------------------------------
+   RPG 冒險過關架構樣式（城鎮分頁、世界地圖、節點、勇者旗、公會與商店）
+   ------------------------------------------------------------------------- */
+.rpg-nav-tab {
+  min-height: 46px;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
 
+.rpg-nav-tab.active {
+  background: linear-gradient(135deg, #4F46E5, #7C3AED);
+  color: #FFFFFF;
+  border-color: transparent;
+  box-shadow: 0 5px 14px rgba(79, 70, 229, 0.34);
+  transform: translateY(-1px);
+}
 
+.rpg-exp-bar {
+  background: linear-gradient(90deg, #F59E0B, #EC4899, #6366F1);
+  transition: width 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
 
+.rpg-quest-scroll {
+  background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 55%, #FFF7ED 100%);
+  border: 2px solid #F59E0B;
+  box-shadow: 0 6px 18px -6px rgba(217, 119, 6, 0.25);
+}
 
+.rpg-map-stage.biome-plains {
+  background: linear-gradient(180deg, #E0F2FE 0%, #ECFDF5 62%, #D1FAE5 100%);
+  border-color: #6EE7B7;
+}
 
+.rpg-map-stage.biome-sky {
+  background: linear-gradient(180deg, #EEF2FF 0%, #F5F3FF 55%, #FCE7F3 100%);
+  border-color: #C4B5FD;
+}
 
+.rpg-map-stage.biome-frost {
+  background: linear-gradient(180deg, #ECFEFF 0%, #E0F2FE 60%, #F0F9FF 100%);
+  border-color: #7DD3FC;
+}
 
+.rpg-map-stage.biome-sanctum {
+  background: linear-gradient(180deg, #FFF7ED 0%, #FEF3C7 58%, #FFE4E6 100%);
+  border-color: #FDBA74;
+}
+
+.rpg-node-btn {
+  width: 64px;
+  height: 64px;
+  min-width: 60px;
+  min-height: 60px;
+  border-radius: 9999px;
+  border-width: 4px;
+  border-style: solid;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  touch-action: manipulation;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
+}
+
+.rpg-node-btn:hover {
+  transform: translateY(-3px) scale(1.05);
+}
+
+.rpg-node-cleared {
+  background: linear-gradient(135deg, #ECFDF5, #A7F3D0);
+  border-color: #10B981;
+  box-shadow: 0 6px 0 #059669, 0 10px 18px rgba(16, 185, 129, 0.28);
+}
+
+.rpg-node-open {
+  background: linear-gradient(135deg, #FFFFFF, #EEF2FF);
+  border-color: #6366F1;
+  box-shadow: 0 6px 0 #4F46E5, 0 10px 18px rgba(99, 102, 241, 0.24);
+}
+
+.rpg-node-boss {
+  background: linear-gradient(135deg, #FFF7ED, #FED7AA);
+  border-color: #F97316;
+  box-shadow: 0 6px 0 #EA580C, 0 10px 20px rgba(249, 115, 22, 0.3);
+}
+
+.rpg-node-locked,
+.rpg-node-strict-locked {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  box-shadow: 0 4px 0 #94A3B8;
+  opacity: 0.78;
+}
+
+.rpg-node-lock-badge {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #1E293B;
+  color: #FFFFFF;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #FFFFFF;
+}
+
+@keyframes rpgNodePulse {
+  0%, 100% { box-shadow: 0 6px 0 #D97706, 0 0 0 0 rgba(245, 158, 11, 0.55); }
+  50% { box-shadow: 0 6px 0 #D97706, 0 0 0 10px rgba(245, 158, 11, 0); }
+}
+
+.rpg-node-current {
+  background: linear-gradient(135deg, #FFFBEB, #FDE68A);
+  border-color: #F59E0B;
+  animation: rpgNodePulse 1.8s ease-in-out infinite;
+}
+
+.rpg-node-selected {
+  outline: 4px solid #4F46E5;
+  outline-offset: 4px;
+}
+
+@keyframes rpgHeroHop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.rpg-hero-pawn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  margin-bottom: 6px;
+  border-radius: 9999px;
+  background: #1E1B4B;
+  color: #FEF08A;
+  border: 2px solid #FACC15;
+  box-shadow: 0 6px 14px rgba(30, 27, 75, 0.35);
+  animation: rpgHeroHop 1.5s ease-in-out infinite;
+  z-index: 20;
+}
+
+.rpg-hero-tag {
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.rpg-hero-emoji {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.rpg-buff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #065F46;
+}
+
+.rpg-guild-card,
+.rpg-shop-card {
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+
+.rpg-guild-card:hover,
+.rpg-shop-card:hover {
+  transform: translateY(-4px);
+}
+
+@keyframes rpgLevelUpPop {
+  0% { transform: translate(-50%, 20px) scale(0.85); opacity: 0; }
+  15% { transform: translate(-50%, 0) scale(1.06); opacity: 1; }
+  85% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -14px) scale(0.95); opacity: 0; }
+}
+
+.rpg-levelup-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: linear-gradient(135deg, #312E81, #7C3AED, #DB2777);
+  color: #FFFFFF;
+  border: 3px solid #FDE047;
+  box-shadow: 0 18px 36px rgba(49, 46, 129, 0.45);
+  animation: rpgLevelUpPop 3.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
 

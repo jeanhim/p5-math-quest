@@ -10,7 +10,10 @@
 在 `index.html` 底部依以下順序載入（支援純靜態伺服器及離線 `file://` 開啟）：
 1. `minigames/registry.js`（建立全域註冊表 `window.P5MiniGames`）
 2. `minigames/mg_*.js`（各課題小遊戲卡帶呼叫 `window.P5MiniGames.registerTopicGames(topicId, games)`）
-3. `assets/engine.js`（主引擎讀取註冊表，自動為有註冊小遊戲的單元卡片及秘笈彈窗渲染「🎮 數學遊樂場」入口）
+3. `assets/rpg_world.js`（RPG 世界觀、章節地圖與 Buff 設定）
+4. `assets/engine.js`（主引擎讀取註冊表，自動為有註冊小遊戲的單元卡片及秘笈彈窗渲染「🎮 數學遊樂場」入口）
+
+> **RPG 副任公會與主線應援 Buff 連動：** `window.P5MiniGames.getAllGames()` 與 `getRegisteredTopicIds()` 會將所有已註冊的小遊戲自動上架至大廳「📜 副任公會」。任何新註冊的小遊戲只要探索模式通關，便會自動為對應 `topicId` 的主線副本解鎖或升級戰前應援 Buff（護盾、透視鏡、金幣與 EXP 加成）。
 
 ---
 
