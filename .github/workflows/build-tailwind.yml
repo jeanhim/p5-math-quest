@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - "index.html"
-      - "assets/engine.js"
+      - "assets/**/*.js"
       - "minigames/**"
       - "data/**"
       - "tools/tailwind.*"
