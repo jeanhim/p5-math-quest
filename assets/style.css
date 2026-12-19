@@ -583,6 +583,7 @@ button {
   .mg-box-reveal, .mg-stamp-slam, .mg-stone-drop, .mg-temple-glow,
   .mg-card-flip, .mg-bar-grow, .mg-radar-sweep, .mg-bug-spot,
   .mg-grade-line, .mg-potion-bubble, .mg-pizza-slice, .mg-height-beam,
+  .mg-circle-trace, .mg-compass-sweep,
   .rpg-node-current, .rpg-hero-pawn, .rpg-levelup-toast {
     animation-duration: 0.01ms !important;
   }
@@ -945,6 +946,29 @@ button {
 
 .mg-height-beam {
   animation: mgHeightBeam 0.48s ease-out;
+}
+
+/* 圓形（5S1）主題動畫 */
+@keyframes mgCircleTrace {
+  0% { filter: drop-shadow(0 0 0 rgba(16, 185, 129, 0)); stroke-opacity: 0.7; }
+  50% { filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.72)); stroke-opacity: 1; }
+  100% { filter: drop-shadow(0 0 0 rgba(16, 185, 129, 0)); stroke-opacity: 1; }
+}
+
+.mg-circle-trace {
+  animation: mgCircleTrace 0.6s ease-out;
+}
+
+@keyframes mgCompassSweep {
+  0% { transform: scale(0.76); opacity: 0.25; }
+  65% { transform: scale(1.03); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.mg-compass-sweep {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mgCompassSweep 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* -------------------------------------------------------------------------

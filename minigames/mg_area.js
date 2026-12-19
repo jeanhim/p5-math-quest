@@ -253,6 +253,24 @@
                </div>`
             : "";
 
+        const heightLabel = p.shape === "right_trapezium" ? `灰色線段（${p.height} ${p.unit}）` : `虛線線段（${p.height} ${p.unit}）`;
+        const segBtnsHtml = !locked
+          ? `<div class="grid grid-cols-2 gap-2.5 pt-1">
+               ${shuffle([
+                 { role: "height", icon: "📏", text: heightLabel },
+                 { role: "slant", icon: "📐", text: `橙色線段（${p.slant} ${p.unit}）` }
+               ])
+                 .map(
+                   (b) => `
+                 <button type="button" data-role="${b.role}"
+                   class="mg-h-btn option-btn rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-400 p-3 font-black text-xs sm:text-sm text-slate-900 btn-3d transition">
+                   ${b.icon} <span translate="no" class="notranslate">${ctx.escapeHtml(b.text)}</span>
+                 </button>`
+                 )
+                 .join("")}
+             </div>`
+          : "";
+
         container.innerHTML = `
           <div class="space-y-4">
             <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 space-y-1">
@@ -263,8 +281,9 @@
             <div class="bg-white rounded-2xl border-2 border-slate-200 p-3 space-y-2">
               ${renderHeightSVG(p, locked)}
               <div class="text-xs sm:text-sm font-black text-center ${locked ? "text-emerald-800" : "text-amber-800"}">
-                ${locked ? `✅ 已點亮 90° 垂直高 ＝ ${p.height} ${p.unit}！請算出面積：` : "👆 步驟 1：點擊圖中的「高」線段（虛線定橙色斜邊？）"}
+                ${locked ? `✅ 已點亮 90° 垂直高 ＝ ${p.height} ${p.unit}！請算出面積：` : "👆 步驟 1：可點圖中線段或下方按鈕選出真正的「高」"}
               </div>
+              ${segBtnsHtml}
             </div>
 
             <div class="grid grid-cols-2 gap-3">${optHtml}</div>
@@ -273,23 +292,27 @@
           </div>
         `;
 
+        function handleRolePick(role) {
+          if (locked || answered) return;
+          if (role === "height") {
+            locked = true;
+            ctx.playTone("magic");
+            if (ctx.vfx) ctx.vfx.floatText(`📐 90° 垂直高：${p.height} ${p.unit}！`, "emerald");
+            render();
+          } else {
+            ctx.playTone("wrong");
+            combo = 0;
+            syncHud();
+            if (ctx.vfx) ctx.vfx.shakeStage();
+            setFeedback("warn", `⚠️ 橙色線 ${p.slant} ${p.unit} 係「斜邊」，冇同底邊成 90° 直角，唔可以當高呀！`);
+          }
+        }
+
         container.querySelectorAll(".mg-h-seg").forEach((el) => {
-          el.addEventListener("click", () => {
-            if (locked || answered) return;
-            const role = el.getAttribute("data-role");
-            if (role === "height") {
-              locked = true;
-              ctx.playTone("magic");
-              if (ctx.vfx) ctx.vfx.floatText(`📐 90° 垂直高：${p.height} ${p.unit}！`, "emerald");
-              render();
-            } else {
-              ctx.playTone("wrong");
-              combo = 0;
-              syncHud();
-              if (ctx.vfx) ctx.vfx.shakeStage();
-              setFeedback("warn", `⚠️ 橙色線 ${p.slant} ${p.unit} 係「斜邊」，冇同底邊成 90° 直角，唔可以當高呀！`);
-            }
-          });
+          el.addEventListener("click", () => handleRolePick(el.getAttribute("data-role")));
+        });
+        container.querySelectorAll(".mg-h-btn").forEach((btn) => {
+          btn.onclick = () => handleRolePick(btn.getAttribute("data-role"));
         });
 
         container.querySelectorAll(".mg-area-opt").forEach((btn) => {
