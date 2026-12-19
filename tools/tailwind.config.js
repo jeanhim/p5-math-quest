@@ -4,7 +4,7 @@
 module.exports = {
   content: [
     "./index.html",
-    "./assets/engine.js",
+    "./assets/**/*.js",
     "./minigames/**/*.js",
     "./data/**/*.json",
     "./data/**/*.js"
