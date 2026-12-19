@@ -581,7 +581,8 @@ button {
   .mg-ant-happy, .mg-knife-flash, .mg-cell-shimmer, .mg-card-snap,
   .mg-gem-drop, .mg-machine-charge, .mg-tile-snap, .mg-forge-flash,
   .mg-box-reveal, .mg-stamp-slam, .mg-stone-drop, .mg-temple-glow,
-  .mg-card-flip, .rpg-node-current, .rpg-hero-pawn, .rpg-levelup-toast {
+  .mg-card-flip, .mg-bar-grow, .mg-radar-sweep, .mg-bug-spot,
+  .rpg-node-current, .rpg-hero-pawn, .rpg-levelup-toast {
     animation-duration: 0.01ms !important;
   }
 }
@@ -872,6 +873,35 @@ button {
 
 .mg-card-flip {
   animation: mgCardFlip 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 複合棒形圖 3 款主題動畫 */
+@keyframes mgBarGrow {
+  0% { opacity: 0.72; filter: brightness(1.08); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+
+.mg-bar-grow {
+  transition: y 0.25s ease-out, height 0.25s ease-out, width 0.25s ease-out, fill 0.2s ease;
+  animation: mgBarGrow 0.28s ease-out;
+}
+
+@keyframes mgRadarSweep {
+  0% { opacity: 0.25; stroke-dashoffset: 24; }
+  100% { opacity: 1; stroke-dashoffset: 0; }
+}
+
+.mg-radar-sweep {
+  animation: mgRadarSweep 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mgBugSpot {
+  0%, 100% { stroke-opacity: 1; filter: drop-shadow(0 0 0 rgba(225, 29, 72, 0)); }
+  50% { stroke-opacity: 0.55; filter: drop-shadow(0 0 8px rgba(225, 29, 72, 0.65)); }
+}
+
+.mg-bug-spot {
+  animation: mgBugSpot 1.1s ease-in-out infinite;
 }
 
 /* -------------------------------------------------------------------------
