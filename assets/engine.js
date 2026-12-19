@@ -210,6 +210,29 @@
   ];
 
   let activeSemesterTab = "all";
+  let activeHubTab = "map";
+  let selectedMapNode = null;
+  let guildTopicFilter = "all";
+  let guildMode = "explore";
+  let lastMiniGameReturn = "hub";
+
+  function createDefaultRpgState() {
+    return {
+      exp: 0,
+      lifetimeCoins: 0,
+      strictMode: false,
+      ownedItems: ["avatar_default", "aura_none"],
+      equippedAvatar: "avatar_default",
+      equippedAura: "aura_none",
+      bag: {
+        extraFiftyFifty: 0,
+        extraShield: 0,
+        coinBoost: 0
+      },
+      firstClearTopics: [],
+      firstClearGames: []
+    };
+  }
 
   // 系統全域狀態
   let topicsData = [];
@@ -219,8 +242,54 @@
     mistakes: [],
     coins: 0,
     assessments: {},
-    minigames: {}
+    minigames: {},
+    rpg: createDefaultRpgState()
   };
+
+  function ensureRpgSave(parsedRpg, saveRef) {
+    const targetSave = saveRef || userSave;
+    const def = createDefaultRpgState();
+    const curCoins = Math.max(0, Number(targetSave.coins) || 0);
+
+    if (parsedRpg && typeof parsedRpg === "object") {
+      const owned = Array.isArray(parsedRpg.ownedItems) ? parsedRpg.ownedItems.slice() : [];
+      if (!owned.includes("avatar_default")) owned.push("avatar_default");
+      if (!owned.includes("aura_none")) owned.push("aura_none");
+      const rawBag = parsedRpg.bag && typeof parsedRpg.bag === "object" ? parsedRpg.bag : {};
+      return {
+        exp: Math.max(0, Math.floor(Number(parsedRpg.exp) || 0)),
+        lifetimeCoins: Math.max(curCoins, Math.floor(Number(parsedRpg.lifetimeCoins) || 0)),
+        strictMode: Boolean(parsedRpg.strictMode),
+        ownedItems: owned,
+        equippedAvatar: typeof parsedRpg.equippedAvatar === "string" && owned.includes(parsedRpg.equippedAvatar)
+          ? parsedRpg.equippedAvatar
+          : "avatar_default",
+        equippedAura: typeof parsedRpg.equippedAura === "string" && owned.includes(parsedRpg.equippedAura)
+          ? parsedRpg.equippedAura
+          : "aura_none",
+        bag: {
+          extraFiftyFifty: Math.max(0, Math.floor(Number(rawBag.extraFiftyFifty) || 0)),
+          extraShield: Math.max(0, Math.floor(Number(rawBag.extraShield) || 0)),
+          coinBoost: Math.max(0, Math.floor(Number(rawBag.coinBoost) || 0))
+        },
+        firstClearTopics: Array.isArray(parsedRpg.firstClearTopics) ? parsedRpg.firstClearTopics.slice() : [],
+        firstClearGames: Array.isArray(parsedRpg.firstClearGames) ? parsedRpg.firstClearGames.slice() : []
+      };
+    }
+
+    // 向下相容遷移：依現有星數、小遊戲通關數、評估紀錄及金幣推算初始 EXP（絕不重置進度）
+    const starsSum = Object.values(targetSave.stars || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+    const clearedTopicIds = Object.keys(targetSave.stars || {}).filter((id) => (Number(targetSave.stars[id]) || 0) >= 1);
+    const clearedGameIds = Object.keys(targetSave.minigames || {}).filter(
+      (id) => targetSave.minigames[id] && targetSave.minigames[id].exploreCleared
+    );
+    const assessedCount = Object.keys(targetSave.assessments || {}).length;
+    def.exp = starsSum * 60 + clearedGameIds.length * 80 + assessedCount * 120 + Math.floor(curCoins / 4);
+    def.lifetimeCoins = curCoins;
+    def.firstClearTopics = clearedTopicIds;
+    def.firstClearGames = clearedGameIds;
+    return def;
+  }
 
   let soundEnabled = true;
   let speedTimerInterval = null;
@@ -242,6 +311,11 @@
       combo: 0,
       maxCombo: 0,
       sessionCoins: 0,
+      sessionExp: 0,
+      activeBuff: null,
+      coinMultiplier: 1,
+      bonusExpPerQ: 0,
+      usedBagItems: [],
       heroHp: 100,
       monsterHp: 100,
       monsterMaxHp: 100,
@@ -343,7 +417,7 @@
   }
 
   // =========================================================================
-  // 2. LocalStorage 學生進度存取
+  // 2. LocalStorage 學生進度存取 & EXP 升級引擎
   // =========================================================================
   let pendingRestoreData = null;
 
@@ -362,11 +436,17 @@
           userSave.coins = Number(parsed.coins) || 0;
           userSave.assessments = parsed.assessments && typeof parsed.assessments === "object" ? parsed.assessments : {};
           userSave.minigames = parsed.minigames && typeof parsed.minigames === "object" ? parsed.minigames : {};
+          userSave.rpg = ensureRpgSave(parsed.rpg, userSave);
+          if (!parsed.rpg) {
+            saveProgress();
+          }
+          return;
         }
       }
     } catch (e) {
       console.warn("無法讀取本地存檔", e);
     }
+    userSave.rpg = ensureRpgSave(userSave.rpg, userSave);
   }
 
   function saveProgress() {
@@ -377,10 +457,58 @@
     }
   }
 
+  function grantCoins(amount) {
+    const n = Math.max(0, Math.floor(Number(amount) || 0));
+    userSave.rpg = ensureRpgSave(userSave.rpg);
+    userSave.coins = (Number(userSave.coins) || 0) + n;
+    userSave.rpg.lifetimeCoins = Math.max(Number(userSave.rpg.lifetimeCoins) || 0, userSave.coins - n) + n;
+    return n;
+  }
+
+  function showLevelUpBanner(levelInfo) {
+    const oldBanner = document.querySelector(".rpg-levelup-toast");
+    if (oldBanner) oldBanner.remove();
+    const banner = document.createElement("div");
+    banner.className = "rpg-levelup-toast px-6 py-3.5 rounded-3xl flex items-center gap-3 max-w-[92vw]";
+    banner.innerHTML = `
+      <span class="text-3xl shrink-0">🎉</span>
+      <div>
+        <div class="text-xs font-black text-yellow-300 tracking-wider">LEVEL UP! 勇者升級！</div>
+        <div class="text-base sm:text-lg font-black">Lv.${levelInfo.level} ${escapeHtml(levelInfo.title)}</div>
+      </div>
+    `;
+    document.body.appendChild(banner);
+    setTimeout(() => banner.remove(), 3500);
+  }
+
+  function grantExp(amount, reason, silentLevelUp) {
+    userSave.rpg = ensureRpgSave(userSave.rpg);
+    const n = Math.max(0, Math.floor(Number(amount) || 0));
+    const oldInfo = window.P5RpgWorld
+      ? window.P5RpgWorld.getLevelInfo(userSave.rpg.exp)
+      : { level: 1, title: "見習小勇者", exp: userSave.rpg.exp, pct: 0 };
+    userSave.rpg.exp += n;
+    const newInfo = window.P5RpgWorld
+      ? window.P5RpgWorld.getLevelInfo(userSave.rpg.exp)
+      : { level: 1, title: "見習小勇者", exp: userSave.rpg.exp, pct: 0 };
+    saveProgress();
+
+    const leveledUp = newInfo.level > oldInfo.level;
+    if (leveledUp && !silentLevelUp) {
+      playTone("win");
+      showLevelUpBanner(newInfo);
+    }
+    return { gained: n, leveledUp, levelInfo: newInfo, reason: reason || "" };
+  }
+
   function getCurrentHeroRank() {
+    const refCoins = Math.max(
+      Number(userSave.coins) || 0,
+      Number(userSave.rpg && userSave.rpg.lifetimeCoins) || 0
+    );
     let current = HERO_RANKS[0];
     for (const r of HERO_RANKS) {
-      if (userSave.coins >= r.minCoins) current = r;
+      if (refCoins >= r.minCoins) current = r;
     }
     return current;
   }
@@ -609,23 +737,236 @@
   }
 
   // =========================================================================
-  // 6. 主選單大廳渲染 (HUB VIEW)
+  // 6. RPG 冒險大廳、世界地圖、主線推進、副任公會與商店
   // =========================================================================
+  function getMainQuestUnits() {
+    return CURRICULUM_ROADMAP.filter((u) => !u.isBonus);
+  }
+
+  function isTopicCleared(topicId) {
+    return Boolean(topicId && (Number(userSave.stars && userSave.stars[topicId]) || 0) >= 1);
+  }
+
+  function isExamCleared(examId) {
+    return Boolean(
+      examId &&
+        userSave.assessments &&
+        userSave.assessments[examId] &&
+        (Number(userSave.assessments[examId].bestScore) || 0) >= 60
+    );
+  }
+
+  function isSemesterReadyForAssessment(semester) {
+    const coreUnits = CURRICULUM_ROADMAP.filter((u) => !u.isBonus && u.semester === semester);
+    return coreUnits.length > 0 && coreUnits.every((u) => u.status === "unlocked");
+  }
+
+  function getActiveMainQuest() {
+    const semesterOrder = ["sem1_a", "sem1_b", "sem2_a", "sem2_b"];
+    let lastUnlockedTarget = null;
+
+    for (const sem of semesterOrder) {
+      const units = CURRICULUM_ROADMAP.filter((u) => !u.isBonus && u.semester === sem);
+      for (const u of units) {
+        if (u.status === "unlocked" && u.topicId && topicsData.some((t) => t.topicId === u.topicId)) {
+          lastUnlockedTarget = { type: "topic", id: u.topicId, semester: sem, unit: u, allCleared: false };
+          if (!isTopicCleared(u.topicId)) {
+            return lastUnlockedTarget;
+          }
+        }
+      }
+      const examMeta = BOOK_ASSESSMENTS.find((e) => e.semester === sem);
+      if (
+        examMeta &&
+        isSemesterReadyForAssessment(sem) &&
+        examsData.some((e) => e.examId === examMeta.examId)
+      ) {
+        lastUnlockedTarget = { type: "exam", id: examMeta.examId, semester: sem, examMeta, allCleared: false };
+        if (!isExamCleared(examMeta.examId)) {
+          return lastUnlockedTarget;
+        }
+      }
+    }
+
+    if (lastUnlockedTarget) {
+      return Object.assign({}, lastUnlockedTarget, { allCleared: true });
+    }
+    const first = CURRICULUM_ROADMAP.find((u) => u.status === "unlocked" && u.topicId);
+    return first ? { type: "topic", id: first.topicId, semester: first.semester, unit: first, allCleared: false } : null;
+  }
+
+  function isUnitPlayableInMode(unit) {
+    if (!unit || unit.status !== "unlocked") {
+      return { playable: false, reason: "老師正在為你打造呢個關卡嘅秘笈同怪獸，敬請期待！" };
+    }
+    if (!userSave.rpg || !userSave.rpg.strictMode) {
+      return { playable: true, reason: "" };
+    }
+    if (isTopicCleared(unit.topicId)) {
+      return { playable: true, reason: "" };
+    }
+    if (!unit.isBonus) {
+      const core = getMainQuestUnits();
+      const idx = core.findIndex((c) => c.id === unit.id);
+      if (idx <= 0) return { playable: true, reason: "" };
+      const prev = core[idx - 1];
+      if (prev && isTopicCleared(prev.topicId)) {
+        return { playable: true, reason: "" };
+      }
+      return {
+        playable: false,
+        reason: `🔒 嚴格模式：請先通關「${prev ? prev.id : "上一關"}」（獲得至少 1 星）！`
+      };
+    }
+    const firstInSem = CURRICULUM_ROADMAP.find((u) => !u.isBonus && u.semester === unit.semester);
+    if (firstInSem && isTopicCleared(firstInSem.topicId)) {
+      return { playable: true, reason: "" };
+    }
+    return {
+      playable: false,
+      reason: `🔒 嚴格模式：通關本冊「${firstInSem ? firstInSem.id : "第一關"}」後開啟增潤秘境！`
+    };
+  }
+
+  function isExamPlayableInMode(meta) {
+    const hasExamData = examsData.some((e) => e.examId === meta.examId);
+    const unlocked = isSemesterReadyForAssessment(meta.semester) && hasExamData;
+    if (!unlocked) {
+      return { unlocked: false, playable: false, reason: "🔒 待本冊全部 3 個核心單元開放後，就會解鎖呢隻守護小 BOSS！" };
+    }
+    if (!userSave.rpg || !userSave.rpg.strictMode || isExamCleared(meta.examId)) {
+      return { unlocked: true, playable: true, reason: "" };
+    }
+    const coreInSem = CURRICULUM_ROADMAP.filter((u) => !u.isBonus && u.semester === meta.semester);
+    const allCleared = coreInSem.every((u) => isTopicCleared(u.topicId));
+    if (allCleared) {
+      return { unlocked: true, playable: true, reason: "" };
+    }
+    return {
+      unlocked: true,
+      playable: false,
+      reason: "🔒 嚴格模式：請先通關本冊全部 3 個主線課題（各獲至少 1 星），再挑戰章節小 BOSS！"
+    };
+  }
+
+  function toggleStrictMode() {
+    userSave.rpg = ensureRpgSave(userSave.rpg);
+    userSave.rpg.strictMode = !userSave.rpg.strictMode;
+    saveProgress();
+    playTone("pop");
+    renderHub();
+    showToast(
+      userSave.rpg.strictMode
+        ? "🔒 已切換至「嚴格闖關模式」：須依序過關解鎖下一站！"
+        : "🔓 已切換至「自由冒險模式」：可自由點擊任何已開放課題！"
+    );
+  }
+
   function setSemesterTab(tab) {
     activeSemesterTab = tab || "all";
     renderHub();
   }
 
+  function setHubTab(tab) {
+    activeHubTab = tab === "sidequests" || tab === "shop" ? tab : "map";
+    syncHubTabUI();
+    if (activeHubTab === "sidequests") {
+      renderSideQuestGuild();
+    } else if (activeHubTab === "shop") {
+      renderRpgShop();
+    }
+  }
+
+  function syncHubTabUI() {
+    const mapBtn = document.getElementById("hubTabMap");
+    const sqBtn = document.getElementById("hubTabSideQuests");
+    const shopBtn = document.getElementById("hubTabShop");
+    const mapPanel = document.getElementById("hubMapPanel");
+    const sqPanel = document.getElementById("hubSideQuestsPanel");
+    const shopPanel = document.getElementById("hubShopPanel");
+
+    if (mapBtn) mapBtn.classList.toggle("active", activeHubTab === "map");
+    if (sqBtn) sqBtn.classList.toggle("active", activeHubTab === "sidequests");
+    if (shopBtn) shopBtn.classList.toggle("active", activeHubTab === "shop");
+
+    if (mapPanel) mapPanel.classList.toggle("hidden", activeHubTab !== "map");
+    if (sqPanel) sqPanel.classList.toggle("hidden", activeHubTab !== "sidequests");
+    if (shopPanel) shopPanel.classList.toggle("hidden", activeHubTab !== "shop");
+  }
+
+  function selectMapNode(type, id) {
+    selectedMapNode = { type, id };
+    renderRpgWorldMap();
+    renderStageBriefing();
+    const briefEl = document.getElementById("rpgStageBriefing");
+    if (briefEl && typeof briefEl.scrollIntoView === "function") {
+      briefEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
+  function startActiveMainQuest() {
+    const active = getActiveMainQuest();
+    if (!active) return;
+    if (active.type === "exam") {
+      startBookAssessment(active.id);
+    } else {
+      prepareTopic(active.id);
+    }
+  }
+
+  function openSideQuestsForTopic(topicId) {
+    guildTopicFilter = topicId || "all";
+    setHubTab("sidequests");
+  }
+
   function renderHub() {
+    userSave.rpg = ensureRpgSave(userSave.rpg);
     const rank = getCurrentHeroRank();
-    document.getElementById("heroAvatarDisplay").textContent = rank.icon;
-    document.getElementById("heroRankBadge").textContent = rank.title;
+    const profile = window.P5RpgWorld
+      ? window.P5RpgWorld.getHeroProfile(userSave, rank)
+      : {
+          icon: rank.icon,
+          auraIcon: "🗡️",
+          auraLabel: "初心者木劍",
+          levelInfo: { level: 1, title: rank.title, exp: 0, nextMin: 120, pct: 0, isMax: false, expToNext: 120 }
+        };
+
+    document.getElementById("heroAvatarDisplay").textContent = profile.icon;
+    const lvBadge = document.getElementById("heroLevelBadge");
+    if (lvBadge) lvBadge.textContent = `Lv.${profile.levelInfo.level}`;
+    document.getElementById("heroRankBadge").textContent = profile.levelInfo.title;
+    const auraBadge = document.getElementById("heroAuraBadge");
+    if (auraBadge) auraBadge.textContent = `${profile.auraIcon} ${profile.auraLabel}`;
+    const expText = document.getElementById("heroExpText");
+    if (expText) {
+      expText.textContent = profile.levelInfo.isMax
+        ? `${profile.levelInfo.exp} EXP（👑 最高等級！）`
+        : `${profile.levelInfo.exp} ／ ${profile.levelInfo.nextMin} EXP（距升級還差 ${profile.levelInfo.expToNext}）`;
+    }
+    const expBar = document.getElementById("heroExpBar");
+    if (expBar) expBar.style.width = `${profile.levelInfo.pct}%`;
+
     document.getElementById("headerCoins").textContent = userSave.coins;
 
-    // 渲染勇者徽章
+    // 分頁徽章計數
+    const allGames = window.P5MiniGames ? window.P5MiniGames.getAllGames() : [];
+    const clearedGamesCount = allGames.filter(
+      (g) => userSave.minigames && userSave.minigames[g.gameId] && userSave.minigames[g.gameId].exploreCleared
+    ).length;
+    const sqBadge = document.getElementById("sideQuestTabBadge");
+    if (sqBadge) sqBadge.textContent = `${clearedGamesCount}／${allGames.length}`;
+
+    const bag = userSave.rpg.bag || {};
+    const bagCount =
+      (Number(bag.extraFiftyFifty) || 0) + (Number(bag.extraShield) || 0) + (Number(bag.coinBoost) || 0);
+    const bagBadge = document.getElementById("shopBagBadge");
+    if (bagBadge) bagBadge.textContent = String(bagCount);
+
+    // 渲染勇者徽章（依累積總金幣判定，花金幣買裝備不降級）
+    const refCoins = Math.max(Number(userSave.coins) || 0, Number(userSave.rpg.lifetimeCoins) || 0);
     const badgesBar = document.getElementById("badgesBar");
     badgesBar.innerHTML = HERO_RANKS.map((r) => {
-      const unlocked = userSave.coins >= r.minCoins;
+      const unlocked = refCoins >= r.minCoins;
       return `
         <div class="px-2.5 py-1 rounded-xl border text-xs font-extrabold flex items-center gap-1 ${
           unlocked
@@ -639,6 +980,15 @@
       `;
     }).join("");
 
+    const strictBtn = document.getElementById("strictModeToggleBtn");
+    if (strictBtn) {
+      const isStrict = Boolean(userSave.rpg.strictMode);
+      strictBtn.textContent = isStrict ? "🔒 嚴格闖關（須逐關破）" : "🔓 自由冒險（點擊切換）";
+      strictBtn.className = isStrict
+        ? "px-3 py-1.5 rounded-full border-2 border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-900 font-black text-xs transition"
+        : "px-3 py-1.5 rounded-full border-2 border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-black text-xs transition";
+    }
+
     // 更新全學年 12 核心單元進度條
     const coreUnits = CURRICULUM_ROADMAP.filter((u) => !u.isBonus);
     const unlockedCoreCount = coreUnits.filter((u) => u.status === "unlocked").length;
@@ -647,8 +997,8 @@
     const progText = document.getElementById("roadmapProgressText");
     const progBar = document.getElementById("roadmapProgressBar");
     if (progText) {
-      const bonusSuffix = unlockedBonusCount > 0 ? ` ＋ ${unlockedBonusCount} 增潤彩蛋 ✨` : "";
-      progText.textContent = `全學年冒險進度（已開放 ${unlockedCoreCount} / ${coreUnits.length} 單元${bonusSuffix}）`;
+      const bonusSuffix = unlockedBonusCount > 0 ? ` ＋ ${unlockedBonusCount} 增潤秘境 ✨` : "";
+      progText.textContent = `全學年冒險進度（已開放 ${unlockedCoreCount} / ${coreUnits.length} 主線單元${bonusSuffix}）`;
     }
     if (progBar) {
       progBar.style.width = `${progressPct}%`;
@@ -659,6 +1009,16 @@
       const isActive = btn.dataset.tab === activeSemesterTab;
       btn.classList.toggle("active", isActive);
     });
+
+    const activeMain = getActiveMainQuest();
+    if (!selectedMapNode && activeMain) {
+      selectedMapNode = { type: activeMain.type, id: activeMain.id };
+    }
+
+    syncHubTabUI();
+    renderQuestTracker(activeMain);
+    renderRpgWorldMap(activeMain, profile.icon);
+    renderStageBriefing(activeMain);
 
     const grid = document.getElementById("topicCardsGrid");
     grid.innerHTML = "";
@@ -680,10 +1040,17 @@
 
     visibleUnits.forEach((unit) => {
       const isUnlocked = unit.status === "unlocked";
+      const playCheck = isUnitPlayableInMode(unit);
       const matchedTopic = unit.topicId
         ? topicsData.find((t) => t.topicId === unit.topicId)
         : null;
       const earned = isUnlocked && unit.topicId ? userSave.stars[unit.topicId] || 0 : 0;
+      const isCurrentTarget = Boolean(activeMain && activeMain.type === "topic" && activeMain.id === unit.topicId && !activeMain.allCleared);
+      const lore = window.P5RpgWorld && window.P5RpgWorld.STAGE_LORE[unit.id];
+      const buff =
+        isUnlocked && unit.topicId && window.P5RpgWorld
+          ? window.P5RpgWorld.getTopicSideQuestBuff(unit.topicId, userSave)
+          : { hasGames: false, level: 0, tags: [] };
 
       const starsHtml = [1, 2, 3]
         .map((i) => `<span class="${i <= earned ? "text-amber-400" : "text-slate-200"} text-xl">★</span>`)
@@ -691,8 +1058,8 @@
 
       const card = document.createElement("div");
       card.className = `game-card rounded-3xl p-5 sm:p-6 border-2 flex flex-col justify-between transition ${
-        isUnlocked ? "unit-card-unlocked" : "locked unit-card-locked"
-      }`;
+        isUnlocked && playCheck.playable ? "unit-card-unlocked" : "locked unit-card-locked"
+      } ${isCurrentTarget ? "ring-4 ring-amber-400/70" : ""}`;
 
       card.onclick = () => {
         if (isUnlocked && unit.topicId && matchedTopic) {
@@ -703,7 +1070,9 @@
       };
 
       const bonusBadgeHtml = unit.isBonus
-        ? `<span class="bonus-badge text-[11px] font-black px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">✨ 增潤彩蛋</span>`
+        ? `<span class="bonus-badge text-[11px] font-black px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">✨ 增潤秘境</span>`
+        : isCurrentTarget
+        ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-black">🌟 當前主線</span>`
         : "";
 
       const topRightBadge = isUnlocked
@@ -725,8 +1094,8 @@
         unitGames.length > 0
           ? `<button type="button" onclick="event.stopPropagation(); openMiniGameHub('${unit.topicId}')"
                class="mt-2 w-full py-2.5 px-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-300 text-emerald-900 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
-               <span>🎮</span>
-               <span>數學遊樂場（${unitGames.length} 款小遊戲 · ${clearedMiniCount}/${unitGames.length} 通關）</span>
+               <span>📜</span>
+               <span>副任遊樂場（${clearedMiniCount}／${unitGames.length} · ${buff.level > 0 ? `Buff Lv.${buff.level}` : "贏取護盾"}）</span>
              </button>`
           : "";
 
@@ -741,7 +1110,7 @@
               ${bonusBadgeHtml}
             </div>
           </div>
-          <div class="text-[11px] font-extrabold text-slate-400 mb-0.5">${escapeHtml(unit.semesterLabel)}</div>
+          <div class="text-[11px] font-extrabold text-slate-400 mb-0.5">${escapeHtml(lore ? `${unit.id} · ${lore.placeName}` : unit.semesterLabel)}</div>
           <h4 class="text-lg font-black text-slate-900 leading-snug">${escapeHtml(unit.unitTitle)}</h4>
           <p class="text-xs sm:text-sm text-slate-500 mt-1 font-medium leading-relaxed">
             ${escapeHtml(unit.subtitle)}
@@ -752,7 +1121,7 @@
           ${
             isUnlocked
               ? `<div class="flex items-center justify-between mb-3">
-                   <span class="text-xs font-extrabold text-indigo-700">★ ${earned}/3 星</span>
+                   <span class="text-xs font-extrabold text-indigo-700">★ ${earned}／3 星</span>
                    <div class="tracking-wider">${starsHtml}</div>
                  </div>
                  <div class="flex items-center gap-2">
@@ -762,13 +1131,17 @@
                      📖
                    </button>
                    <button type="button" onclick="event.stopPropagation(); prepareTopic('${unit.topicId}')"
-                     class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-sm sm:text-base btn-3d">
-                     ⚔️ 進入副本
+                     class="flex-1 py-3 rounded-2xl ${
+                       playCheck.playable
+                         ? "bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white btn-3d"
+                         : "bg-slate-200 text-slate-600"
+                     } font-black text-sm sm:text-base">
+                     ${playCheck.playable ? "⚔️ 進入副本" : "🔒 先通關上關"}
                    </button>
                  </div>
                  ${miniGameRowHtml}`
               : `<div class="flex items-center justify-between text-xs font-bold text-slate-500">
-                   <span>${unit.isBonus ? "隱藏彩蛋關卡" : "即將解鎖"}</span>
+                   <span>${unit.isBonus ? "隱藏秘境關卡" : "即將解鎖"}</span>
                    <span class="text-slate-400">點擊查看進度 💬</span>
                  </div>`
           }
@@ -786,11 +1159,209 @@
     clinicBtn.classList.toggle("opacity-60", validMistakes.length === 0);
 
     renderAssessmentCards();
+    if (activeHubTab === "sidequests") renderSideQuestGuild();
+    if (activeHubTab === "shop") renderRpgShop();
   }
 
-  function isSemesterReadyForAssessment(semester) {
-    const coreUnits = CURRICULUM_ROADMAP.filter((u) => !u.isBonus && u.semester === semester);
-    return coreUnits.length > 0 && coreUnits.every((u) => u.status === "unlocked");
+  function renderQuestTracker(activeMain) {
+    const tracker = document.getElementById("rpgQuestTracker");
+    if (!tracker) return;
+    if (!activeMain) {
+      tracker.innerHTML = "";
+      return;
+    }
+
+    if (activeMain.type === "exam") {
+      const meta = activeMain.examMeta;
+      tracker.innerHTML = `
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-orange-100 border-2 border-orange-300 flex items-center justify-center text-2xl shrink-0">${meta.bossIcon}</div>
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black">${activeMain.allCleared ? "👑 全路線制霸" : "👑 當前主線 · 章節 BOSS"}</span>
+              <span class="text-xs font-extrabold text-amber-900">${escapeHtml(meta.semesterLabel)}</span>
+            </div>
+            <div class="text-sm sm:text-base font-black text-slate-900 mt-0.5">${escapeHtml(meta.title)}</div>
+          </div>
+        </div>
+        <button type="button" onclick="startActiveMainQuest()"
+          class="w-full md:w-auto px-5 py-3 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-600 hover:from-orange-600 hover:to-rose-700 text-white font-black text-sm btn-3d shrink-0">
+          👑 立即挑戰小 BOSS
+        </button>
+      `;
+      return;
+    }
+
+    const u = activeMain.unit;
+    const lore = window.P5RpgWorld && window.P5RpgWorld.STAGE_LORE[u.id];
+    const buff = window.P5RpgWorld
+      ? window.P5RpgWorld.getTopicSideQuestBuff(u.topicId, userSave)
+      : { hasGames: false, level: 0 };
+
+    const sideActionHtml =
+      buff.hasGames && buff.level < buff.maxLevel
+        ? `<button type="button" onclick="openSideQuestsForTopic('${escapeHtml(u.topicId)}')"
+             class="px-4 py-2.5 rounded-2xl bg-emerald-100 hover:bg-emerald-200 border-2 border-emerald-300 text-emerald-900 font-black text-xs sm:text-sm transition">
+             📜 先接副任拎 Buff (${buff.cleared}／${buff.total})
+           </button>`
+        : "";
+
+    tracker.innerHTML = `
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-amber-100 border-2 border-amber-300 flex items-center justify-center text-2xl shrink-0">${u.icon || "⚔️"}</div>
+        <div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-black">${activeMain.allCleared ? "🏆 已開放主線全破！" : "🌟 當前主線任務"}</span>
+            <span class="text-xs font-extrabold text-amber-900">${escapeHtml(u.semesterLabel)} · ${escapeHtml(lore ? lore.placeName : u.id)}</span>
+          </div>
+          <div class="text-sm sm:text-base font-black text-slate-900 mt-0.5">${escapeHtml(u.unitTitle)}</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
+        ${sideActionHtml}
+        <button type="button" onclick="startActiveMainQuest()"
+          class="flex-1 md:flex-initial px-5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-sm btn-3d">
+          ⚔️ 立即出征主線
+        </button>
+      </div>
+    `;
+  }
+
+  function renderRpgWorldMap(activeMain, heroIcon) {
+    const wrap = document.getElementById("rpgWorldMapWrap");
+    if (!wrap || !window.P5RpgWorld) return;
+    const active = activeMain || getActiveMainQuest();
+    const icon = heroIcon || window.P5RpgWorld.getHeroProfile(userSave, getCurrentHeroRank()).icon;
+
+    const chapters =
+      activeSemesterTab === "all"
+        ? window.P5RpgWorld.CHAPTERS
+        : window.P5RpgWorld.CHAPTERS.filter((c) => c.id === activeSemesterTab);
+
+    wrap.innerHTML = chapters
+      .map((ch) => {
+        const units = CURRICULUM_ROADMAP.filter((u) => u.semester === ch.id);
+        const examMeta = BOOK_ASSESSMENTS.find((e) => e.semester === ch.id) || null;
+        return window.P5RpgWorld.renderChapterMapHTML(ch, units, examMeta, {
+          stars: userSave.stars || {},
+          assessments: userSave.assessments || {},
+          heroIcon: icon,
+          activeMainQuest: active,
+          selectedNode: selectedMapNode,
+          escapeHtml,
+          isUnitPlayable: isUnitPlayableInMode,
+          isExamPlayable: isExamPlayableInMode,
+          getTopicBuff: (topicId) => window.P5RpgWorld.getTopicSideQuestBuff(topicId, userSave)
+        });
+      })
+      .join("");
+  }
+
+  function renderStageBriefing(activeMain) {
+    const panel = document.getElementById("rpgStageBriefing");
+    if (!panel || !window.P5RpgWorld) return;
+    const node = selectedMapNode || activeMain || getActiveMainQuest();
+    if (!node) {
+      panel.innerHTML = "";
+      return;
+    }
+
+    if (node.type === "exam") {
+      const meta = BOOK_ASSESSMENTS.find((e) => e.examId === node.id) || BOOK_ASSESSMENTS[0];
+      const examCheck = isExamPlayableInMode(meta);
+      const saved = (userSave.assessments && userSave.assessments[meta.examId]) || null;
+      const bestText = saved && typeof saved.bestScore === "number" ? `最高 ${saved.bestScore} ／ 100 分` : "尚未挑戰";
+
+      panel.innerHTML = `
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex items-start gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-orange-100 border-2 border-orange-300 flex items-center justify-center text-3xl shrink-0">${meta.bossIcon}</div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[11px] font-black">👑 章節守關小 BOSS</span>
+                <span class="text-xs font-extrabold text-orange-800">${escapeHtml(meta.semesterLabel)} · ${escapeHtml(bestText)}</span>
+              </div>
+              <h4 class="text-lg sm:text-xl font-black text-slate-900 mt-1">${escapeHtml(meta.title)}</h4>
+              <p class="text-xs sm:text-sm font-bold text-slate-600 mt-0.5">${escapeHtml(meta.subtitle)} · 完成即獲得 120+ EXP 及五維能力雷達圖！</p>
+              ${!examCheck.playable ? `<p class="text-xs font-black text-rose-600 mt-1">${escapeHtml(examCheck.reason)}</p>` : ""}
+            </div>
+          </div>
+          <button type="button" onclick="${examCheck.playable ? `startBookAssessment('${escapeHtml(meta.examId)}')` : `showToast('${escapeHtml(examCheck.reason)}')`}"
+            class="px-5 py-3 rounded-2xl ${
+              examCheck.playable
+                ? "bg-gradient-to-r from-orange-500 to-rose-600 hover:from-orange-600 hover:to-rose-700 text-white btn-3d"
+                : "bg-slate-200 text-slate-600"
+            } font-black text-sm shrink-0">
+            ${examCheck.playable ? `⚔️ 挑戰 ${escapeHtml(meta.bossName)}` : "🔒 未解鎖"}
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    const unit = CURRICULUM_ROADMAP.find((u) => u.topicId === node.id || u.id === node.id) || CURRICULUM_ROADMAP[0];
+    const lore = window.P5RpgWorld.STAGE_LORE[unit.id] || {};
+    const playCheck = isUnitPlayableInMode(unit);
+    const earned = unit.topicId ? userSave.stars[unit.topicId] || 0 : 0;
+    const buff = unit.topicId ? window.P5RpgWorld.getTopicSideQuestBuff(unit.topicId, userSave) : { hasGames: false, tags: [] };
+
+    const buffHtml = buff.hasGames
+      ? `<div class="mt-2.5 p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-950 flex flex-wrap items-center gap-2">
+           <span class="font-black">📜 ${escapeHtml(buff.label)}：</span>
+           ${
+             buff.tags.length > 0
+               ? buff.tags.map((t) => `<span class="rpg-buff-pill">${escapeHtml(t)}</span>`).join("")
+               : `<span class="text-emerald-700">${escapeHtml(buff.nextGoalText)}</span>`
+           }
+         </div>`
+      : "";
+
+    panel.innerHTML = `
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex-1 space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-black">${escapeHtml(unit.id)} 主線關卡簡報</span>
+            <span class="text-xs font-extrabold text-indigo-800">${escapeHtml(lore.placeName || unit.semesterLabel)}</span>
+            ${unit.status === "unlocked" ? `<span class="text-xs font-black text-amber-600">★ ${earned}／3 星</span>` : `<span class="text-xs font-black text-slate-400">🔒 籌備中</span>`}
+          </div>
+          <h4 class="text-lg sm:text-xl font-black text-slate-900">${escapeHtml(unit.unitTitle)}</h4>
+          <p class="text-xs sm:text-sm font-bold text-slate-700 bg-slate-50 rounded-2xl px-3.5 py-2 border border-slate-200">
+            <span>${lore.npcIcon || "💬"} <strong>${escapeHtml(lore.npcName || "嚮導")}：</strong>「${escapeHtml(lore.preBattleLine || unit.subtitle)}」</span>
+          </p>
+          ${buffHtml}
+          ${!playCheck.playable ? `<p class="text-xs font-black text-rose-600 pt-1">${escapeHtml(playCheck.reason)}</p>` : ""}
+        </div>
+
+        <div class="flex flex-wrap sm:flex-nowrap lg:flex-col items-stretch gap-2 shrink-0 min-w-[200px]">
+          ${
+            unit.status === "unlocked" && unit.topicId
+              ? `<button type="button" onclick="prepareTopic('${escapeHtml(unit.topicId)}')"
+                   class="px-5 py-3 rounded-2xl ${
+                     playCheck.playable
+                       ? "bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white btn-3d"
+                       : "bg-slate-200 text-slate-600"
+                   } font-black text-sm">
+                   ${playCheck.playable ? "⚔️ 進入主線副本" : "🔒 先通關上關"}
+                 </button>
+                 <div class="flex items-center gap-2">
+                   <button type="button" onclick="openCheatSheetForTopic('${escapeHtml(unit.topicId)}', true)"
+                     class="flex-1 px-3.5 py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 font-black text-xs transition">
+                     📖 秘笈筆記
+                   </button>
+                   ${
+                     buff.hasGames
+                       ? `<button type="button" onclick="openSideQuestsForTopic('${escapeHtml(unit.topicId)}')"
+                            class="flex-1 px-3.5 py-2.5 rounded-2xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 font-black text-xs transition">
+                            📜 副任 (${buff.cleared}／${buff.total})
+                          </button>`
+                       : ""
+                   }
+                 </div>`
+              : `<div class="px-4 py-3 rounded-2xl bg-slate-100 text-slate-500 font-black text-xs text-center">⏳ 老師製作中，敬請期待</div>`
+          }
+        </div>
+      </div>
+    `;
   }
 
   function renderAssessmentCards() {
@@ -804,20 +1375,20 @@
         : BOOK_ASSESSMENTS.filter((e) => e.semester === activeSemesterTab);
 
     visibleExams.forEach((meta) => {
-      const hasExamData = examsData.some((e) => e.examId === meta.examId);
-      const isUnlocked = isSemesterReadyForAssessment(meta.semester) && hasExamData;
+      const check = isExamPlayableInMode(meta);
+      const isUnlocked = check.unlocked;
       const saved = (userSave.assessments && userSave.assessments[meta.examId]) || null;
 
       const card = document.createElement("div");
       card.className = `game-card rounded-3xl p-5 sm:p-6 border-2 flex flex-col justify-between transition ${
-        isUnlocked ? "boss-card-unlocked" : "locked boss-card-locked"
+        isUnlocked && check.playable ? "boss-card-unlocked" : "locked boss-card-locked"
       }`;
 
       card.onclick = () => {
-        if (isUnlocked) {
+        if (check.playable) {
           startBookAssessment(meta.examId);
         } else {
-          showToast("🔒 待本冊全部 3 個核心單元開放後，就會解鎖呢隻守護小 BOSS！");
+          showToast(check.reason);
         }
       };
 
@@ -847,18 +1418,298 @@
 
         <div class="mt-4 pt-3 border-t border-orange-200/70 flex items-center justify-between gap-2">
           ${
-            isUnlocked
+            check.playable
               ? `${bestBadge}
                  <button type="button" onclick="event.stopPropagation(); startBookAssessment('${meta.examId}')"
                    class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-orange-500 to-rose-600 hover:from-orange-600 hover:to-rose-700 text-white font-black text-xs sm:text-sm btn-3d">
                    ⚔️ 挑戰 ${escapeHtml(meta.bossName)}
                  </button>`
-              : `<span class="text-xs font-bold text-slate-500">完成本冊 3 個核心單元開放後解鎖</span>`
+              : `<span class="text-xs font-bold text-slate-500">${escapeHtml(isUnlocked ? check.reason : "完成本冊 3 個核心單元開放後解鎖")}</span>`
           }
         </div>
       `;
       grid.appendChild(card);
     });
+  }
+
+  // ---------- 副任委託公會（集中管理全部獨立小遊戲） ----------
+  function setGuildTopicFilter(topicId) {
+    guildTopicFilter = topicId || "all";
+    renderSideQuestGuild();
+  }
+
+  function setGuildMode(mode) {
+    guildMode = mode === "arcade" ? "arcade" : "explore";
+    const expBtn = document.getElementById("guildModeExploreBtn");
+    const arcBtn = document.getElementById("guildModeArcadeBtn");
+    if (expBtn && arcBtn) {
+      expBtn.classList.toggle("active", guildMode === "explore");
+      expBtn.classList.toggle("text-slate-700", guildMode !== "explore");
+      arcBtn.classList.toggle("active", guildMode === "arcade");
+      arcBtn.classList.toggle("text-slate-700", guildMode !== "arcade");
+    }
+    renderSideQuestGuild();
+  }
+
+  function launchSideQuest(topicId, gameId) {
+    activeMiniGameMode = guildMode;
+    lastMiniGameReturn = "guild";
+    launchMiniGame(topicId, gameId);
+  }
+
+  function renderSideQuestGuild() {
+    const filtersEl = document.getElementById("guildTopicFilters");
+    const boardEl = document.getElementById("sideQuestBoardGrid");
+    const progBadge = document.getElementById("guildProgressBadge");
+    if (!filtersEl || !boardEl || !window.P5MiniGames) return;
+
+    const allGames = window.P5MiniGames.getAllGames();
+    const regTopicIds = window.P5MiniGames.getRegisteredTopicIds();
+    if (guildTopicFilter !== "all" && !regTopicIds.includes(guildTopicFilter)) {
+      guildTopicFilter = "all";
+    }
+
+    const totalCleared = allGames.filter(
+      (g) => userSave.minigames && userSave.minigames[g.gameId] && userSave.minigames[g.gameId].exploreCleared
+    ).length;
+    if (progBadge) progBadge.textContent = `已通關 ${totalCleared}／${allGames.length} 項委託`;
+
+    const filterBtns = [
+      `<button type="button" onclick="setGuildTopicFilter('all')"
+         class="px-3.5 py-2 rounded-2xl border-2 text-xs font-black transition ${
+           guildTopicFilter === "all"
+             ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+             : "bg-white text-slate-700 border-slate-200 hover:bg-emerald-50"
+         }">🌟 全部委託 (${allGames.length})</button>`
+    ];
+
+    regTopicIds.forEach((tId) => {
+      const unit = CURRICULUM_ROADMAP.find((u) => u.topicId === tId);
+      const buff = window.P5RpgWorld
+        ? window.P5RpgWorld.getTopicSideQuestBuff(tId, userSave)
+        : { level: 0, cleared: 0, total: 0 };
+      const active = guildTopicFilter === tId;
+      filterBtns.push(`
+        <button type="button" onclick="setGuildTopicFilter('${escapeHtml(tId)}')"
+          class="px-3.5 py-2 rounded-2xl border-2 text-xs font-black transition flex items-center gap-1.5 ${
+            active
+              ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+              : "bg-white text-slate-700 border-slate-200 hover:bg-emerald-50"
+          }">
+          <span>${unit ? unit.icon : "🎮"}</span>
+          <span>${escapeHtml(unit ? unit.id : tId)}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] ${
+            active ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-800"
+          }">Buff Lv.${buff.level}</span>
+        </button>
+      `);
+    });
+    filtersEl.innerHTML = filterBtns.join("");
+
+    const visibleGames =
+      guildTopicFilter === "all"
+        ? allGames
+        : allGames.filter((g) => g.topicId === guildTopicFilter);
+
+    const themeMap = {
+      emerald: { bg: "from-emerald-50 to-teal-50", border: "border-emerald-300", btn: "from-emerald-600 to-teal-600" },
+      amber: { bg: "from-amber-50 to-orange-50", border: "border-amber-300", btn: "from-amber-500 to-orange-500" },
+      indigo: { bg: "from-indigo-50 to-purple-50", border: "border-indigo-300", btn: "from-indigo-600 to-purple-600" }
+    };
+
+    boardEl.innerHTML = visibleGames
+      .map((g) => {
+        const st = themeMap[g.themeColor] || themeMap.indigo;
+        const lore = window.P5RpgWorld
+          ? window.P5RpgWorld.getSideQuestLore(g)
+          : { giverIcon: "📜", giverName: "公會委託人", story: g.shortDesc };
+        const unit = CURRICULUM_ROADMAP.find((u) => u.topicId === g.topicId);
+        const rec = (userSave.minigames && userSave.minigames[g.gameId]) || {};
+        const buff = window.P5RpgWorld
+          ? window.P5RpgWorld.getTopicSideQuestBuff(g.topicId, userSave)
+          : { level: 0 };
+
+        return `
+          <div class="rpg-guild-card rounded-3xl p-5 border-2 ${st.border} bg-gradient-to-br ${st.bg} flex flex-col justify-between shadow-sm">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-2xl shrink-0">${escapeHtml(g.icon || lore.giverIcon)}</span>
+                  <div>
+                    <div class="text-[11px] font-black text-emerald-800">${lore.giverIcon} ${escapeHtml(lore.giverName)}</div>
+                    <div class="text-[10px] font-bold text-slate-500">${escapeHtml(unit ? `${unit.id} · 對應主線應援 Lv.${buff.level}` : g.conceptTag || "副任委託")}</div>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 text-[10px] font-black shrink-0">${escapeHtml(g.badge || "副任")}</span>
+              </div>
+
+              <h4 class="text-lg font-black text-slate-900">${escapeHtml(g.title)}</h4>
+              <p class="text-xs sm:text-sm font-bold text-slate-600 mt-1.5 leading-relaxed">「${escapeHtml(lore.story)}」</p>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-200/70 space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                ${
+                  rec.exploreCleared
+                    ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-black">✅ 已完成委託</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full bg-white border border-amber-300 text-amber-800 text-xs font-black">🎁 首通 +130 EXP</span>`
+                }
+                <span class="text-xs font-bold text-slate-500">
+                  ${rec.bestArcadeScore > 0 ? `⚡ 60s 最高 ${rec.bestArcadeScore} 分` : "⚡ 限時未挑戰"}
+                </span>
+              </div>
+              <button type="button" data-launch-sq="${escapeHtml(g.gameId)}"
+                onclick="launchSideQuest('${escapeHtml(g.topicId)}', '${escapeHtml(g.gameId)}')"
+                class="w-full py-3 rounded-2xl bg-gradient-to-r ${st.btn} text-white font-black text-sm btn-3d">
+                ${guildMode === "explore" ? "🧩 接取探索委託（5 關）" : "⚡ 接取 60 秒賞金挑戰"}
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  // ---------- RPG 裝備與補給道具商店 ----------
+  function renderRpgShop() {
+    if (!window.P5RpgWorld) return;
+    userSave.rpg = ensureRpgSave(userSave.rpg);
+    const bag = userSave.rpg.bag || {};
+
+    const walletEl = document.getElementById("shopWalletCoins");
+    if (walletEl) walletEl.textContent = String(userSave.coins);
+
+    const bagEl = document.getElementById("shopBagSummary");
+    if (bagEl) {
+      bagEl.textContent = `背包：🔍×${bag.extraFiftyFifty || 0} ｜ 🛡️×${bag.extraShield || 0} ｜ 🍀×${bag.coinBoost || 0}`;
+    }
+
+    const consGrid = document.getElementById("shopConsumablesGrid");
+    if (consGrid) {
+      consGrid.innerHTML = window.P5RpgWorld.SHOP_ITEMS.consumables
+        .map((item) => {
+          const count = Number(bag[item.bagKey]) || 0;
+          const canBuy = userSave.coins >= item.price;
+          return `
+            <div class="rpg-shop-card bg-white rounded-3xl p-5 border-2 border-amber-200 flex flex-col justify-between shadow-sm">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <span class="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-2xl">${item.icon}</span>
+                  <span class="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-black">持有 ${count} 個</span>
+                </div>
+                <h5 class="text-base font-black text-slate-900">${escapeHtml(item.name)}</h5>
+                <p class="text-xs font-bold text-slate-600 mt-1 leading-relaxed">${escapeHtml(item.desc)}</p>
+              </div>
+              <button type="button" data-buy-item="${escapeHtml(item.id)}" onclick="buyShopItem('${escapeHtml(item.id)}')"
+                class="mt-4 w-full py-2.5 rounded-2xl font-black text-sm ${
+                  canBuy
+                    ? "bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white btn-3d"
+                    : "bg-slate-200 text-slate-500"
+                }">
+                🪙 ${item.price} 金幣購買
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    const cosGrid = document.getElementById("shopCosmeticsGrid");
+    if (cosGrid) {
+      const cosmetics = [
+        ...window.P5RpgWorld.SHOP_ITEMS.avatars,
+        ...window.P5RpgWorld.SHOP_ITEMS.auras
+      ];
+      const rankIcon = getCurrentHeroRank().icon;
+      cosGrid.innerHTML = cosmetics
+        .map((item) => {
+          const owned = userSave.rpg.ownedItems.includes(item.id);
+          const equipped =
+            (item.category === "avatar" && userSave.rpg.equippedAvatar === item.id) ||
+            (item.category === "aura" && userSave.rpg.equippedAura === item.id);
+          const canBuy = userSave.coins >= item.price;
+          const previewIcon = item.icon || rankIcon;
+          const typeTag = item.category === "avatar" ? "勇者造型" : "武器光環";
+
+          let actionBtn = "";
+          if (equipped) {
+            actionBtn = `<button type="button" disabled class="mt-4 w-full py-2.5 rounded-2xl bg-emerald-100 border border-emerald-300 text-emerald-800 font-black text-sm cursor-default">✅ 裝備中</button>`;
+          } else if (owned) {
+            actionBtn = `<button type="button" data-equip-item="${escapeHtml(item.id)}" onclick="equipShopItem('${escapeHtml(item.id)}')"
+              class="mt-4 w-full py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm btn-3d">✨ 立即換裝</button>`;
+          } else {
+            actionBtn = `<button type="button" data-buy-item="${escapeHtml(item.id)}" onclick="buyShopItem('${escapeHtml(item.id)}')"
+              class="mt-4 w-full py-2.5 rounded-2xl font-black text-sm ${
+                canBuy
+                  ? "bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white btn-3d"
+                  : "bg-slate-200 text-slate-500"
+              }">🪙 ${item.price} 金幣購買</button>`;
+          }
+
+          return `
+            <div class="rpg-shop-card bg-white rounded-3xl p-5 border-2 ${equipped ? "border-emerald-400 bg-emerald-50/30" : "border-indigo-100"} flex flex-col justify-between shadow-sm">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <span class="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-2xl">${previewIcon}</span>
+                  <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-black">${typeTag}</span>
+                </div>
+                <h5 class="text-base font-black text-slate-900">${escapeHtml(item.name)}</h5>
+                <p class="text-xs font-bold text-slate-600 mt-1 leading-relaxed">${escapeHtml(item.desc)}</p>
+              </div>
+              ${actionBtn}
+            </div>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  function buyShopItem(itemId) {
+    if (!window.P5RpgWorld) return;
+    const item = window.P5RpgWorld.findShopItem(itemId);
+    if (!item) return;
+    userSave.rpg = ensureRpgSave(userSave.rpg);
+
+    if (item.category !== "consumable" && userSave.rpg.ownedItems.includes(item.id)) {
+      equipShopItem(item.id);
+      return;
+    }
+
+    if (userSave.coins < item.price) {
+      playTone("wrong");
+      showToast(`🪙 金幣唔夠喎！仲差 ${item.price - userSave.coins} 金幣，打多關主線或副任賺下先！`);
+      return;
+    }
+
+    userSave.coins -= item.price;
+    if (item.category === "consumable") {
+      userSave.rpg.bag[item.bagKey] = (Number(userSave.rpg.bag[item.bagKey]) || 0) + 1;
+      showToast(`🛒 已購買「${item.name}」！下次打主線副本會自動帶入場！`);
+    } else {
+      userSave.rpg.ownedItems.push(item.id);
+      if (item.category === "avatar") userSave.rpg.equippedAvatar = item.id;
+      if (item.category === "aura") userSave.rpg.equippedAura = item.id;
+      showToast(`🎉 已購買並換上「${item.name}」！`);
+    }
+
+    playTone("win");
+    saveProgress();
+    renderHub();
+  }
+
+  function equipShopItem(itemId) {
+    if (!window.P5RpgWorld) return;
+    const item = window.P5RpgWorld.findShopItem(itemId);
+    if (!item || item.category === "consumable") return;
+    userSave.rpg = ensureRpgSave(userSave.rpg);
+    if (!userSave.rpg.ownedItems.includes(item.id)) return;
+
+    if (item.category === "avatar") userSave.rpg.equippedAvatar = item.id;
+    if (item.category === "aura") userSave.rpg.equippedAura = item.id;
+    playTone("pop");
+    saveProgress();
+    renderHub();
+    showToast(`✨ 已裝備「${item.name}」！`);
   }
 
   function getValidMistakeQuestions() {
@@ -872,6 +1723,14 @@
   // 7. 考前口訣秘笈筆記卡彈窗（同時展示直式分數視覺卡 + PNG 手繪筆記圖）
   // =========================================================================
   function prepareTopic(topicId) {
+    const unit = CURRICULUM_ROADMAP.find((u) => u.topicId === topicId);
+    if (unit) {
+      const check = isUnitPlayableInMode(unit);
+      if (!check.playable) {
+        showToast(check.reason || "此關卡尚未解鎖！");
+        return;
+      }
+    }
     pendingTopicId = topicId;
     openCheatSheetForTopic(topicId, false);
   }
@@ -887,6 +1746,37 @@
     currentCheatTopicId = topic.topicId;
 
     document.getElementById("csTitle").textContent = topic.cheatSheetTitle || `${topic.topicTitle} · 秘笈筆記`;
+
+    const csRpgEl = document.getElementById("csRpgBriefing");
+    if (csRpgEl && window.P5RpgWorld) {
+      const unit = CURRICULUM_ROADMAP.find((u) => u.topicId === topic.topicId);
+      const lore = unit ? window.P5RpgWorld.STAGE_LORE[unit.id] : null;
+      const buff = window.P5RpgWorld.getTopicSideQuestBuff(topic.topicId, userSave);
+      if (lore || buff.hasGames) {
+        const buffText = buff.hasGames
+          ? buff.level > 0
+            ? `<div class="flex flex-wrap items-center gap-1.5 pt-1"><span class="rpg-buff-pill">✨ 副任應援 Lv.${buff.level} 已啟動：${escapeHtml(buff.tags.join("、"))}</span></div>`
+            : `<div class="text-[11px] font-bold text-emerald-800 pt-1">💡 提示：點擊下方「先玩小遊戲熱身」通關 1 關，即可贏取免費開場護盾！</div>`
+          : "";
+        csRpgEl.innerHTML = `
+          ${
+            lore
+              ? `<div class="flex items-start gap-2.5">
+                   <span class="text-2xl shrink-0">${lore.npcIcon}</span>
+                   <div class="text-xs sm:text-sm font-bold text-indigo-950">
+                     <span class="font-black text-indigo-700">${escapeHtml(lore.npcName)}（${escapeHtml(lore.placeName)}）：</span>
+                     「${escapeHtml(lore.preBattleLine)}」
+                   </div>
+                 </div>`
+              : ""
+          }
+          ${buffText}
+        `;
+        csRpgEl.classList.remove("hidden");
+      } else {
+        csRpgEl.classList.add("hidden");
+      }
+    }
 
     // 渲染直式分數視覺口訣卡片
     const cardsContainer = document.getElementById("csVisualCards");
@@ -984,6 +1874,34 @@
     startQuizSession("clinic", firstTopic ? firstTopic.topicId : null, JSON.parse(JSON.stringify(mistakeQs)));
   }
 
+  function applyHeroProfileToBattleHUD() {
+    const rank = getCurrentHeroRank();
+    const profile = window.P5RpgWorld
+      ? window.P5RpgWorld.getHeroProfile(userSave, rank)
+      : { icon: rank.icon, auraIcon: "", auraLabel: "" };
+    const iconEl = document.getElementById("battleHeroIcon");
+    if (iconEl) iconEl.textContent = profile.icon;
+    const weaponEl = document.getElementById("battleHeroWeapon");
+    if (weaponEl) weaponEl.textContent = profile.auraIcon ? `${profile.auraIcon}` : "";
+  }
+
+  function renderBattleBuffPills(tags) {
+    const box = document.getElementById("battleActiveBuffs");
+    if (!box) return;
+    if (!Array.isArray(tags) || tags.length === 0) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = tags
+      .map(
+        (t) =>
+          `<span class="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-300/70 text-emerald-100 text-[10px] font-black">${escapeHtml(t)}</span>`
+      )
+      .join("");
+    box.classList.remove("hidden");
+  }
+
   function startBookAssessment(examId) {
     const exam = examsData.find((e) => e.examId === examId);
     if (!exam || !Array.isArray(exam.questions) || exam.questions.length === 0) {
@@ -1001,8 +1919,8 @@
     currentSession.monsterHp = currentSession.monsterMaxHp;
     currentSession.questionStartTime = Date.now();
 
-    const rank = getCurrentHeroRank();
-    document.getElementById("battleHeroIcon").textContent = rank.icon;
+    applyHeroProfileToBattleHUD();
+    renderBattleBuffPills([]);
 
     document.getElementById("hubView").classList.add("hidden");
     document.getElementById("resultView").classList.add("hidden");
@@ -1030,8 +1948,63 @@
     currentSession.questions = questions;
     currentSession.questionStartTime = Date.now();
 
-    const rank = getCurrentHeroRank();
-    document.getElementById("battleHeroIcon").textContent = rank.icon;
+    userSave.rpg = ensureRpgSave(userSave.rpg);
+    const activeTags = [];
+
+    if (mode === "topic" && topicId) {
+      if (window.P5RpgWorld) {
+        const buff = window.P5RpgWorld.getTopicSideQuestBuff(topicId, userSave);
+        currentSession.activeBuff = buff;
+        if (buff.freeShieldStart) {
+          currentSession.shieldActive = true;
+        }
+        if (buff.extraShield > 0) {
+          currentSession.shieldsLeft += buff.extraShield;
+        }
+        if (buff.extraFiftyFifty > 0) {
+          currentSession.fiftyFiftyLeft += buff.extraFiftyFifty;
+        }
+        if (buff.coinMultiplier > 1) {
+          currentSession.coinMultiplier = buff.coinMultiplier;
+        }
+        if (buff.bonusExpPerQ > 0) {
+          currentSession.bonusExpPerQ = buff.bonusExpPerQ;
+        }
+        if (buff.level > 0) {
+          activeTags.push(`📜 副任 Lv.${buff.level}`);
+          buff.tags.forEach((t) => activeTags.push(t));
+        }
+      }
+
+      const bag = userSave.rpg.bag || {};
+      let bagUsed = false;
+      if ((Number(bag.extraFiftyFifty) || 0) > 0) {
+        bag.extraFiftyFifty -= 1;
+        currentSession.fiftyFiftyLeft += 1;
+        currentSession.usedBagItems.push("🔍 透視鏡補給包");
+        activeTags.push("🔍 補給 +1 透視鏡");
+        bagUsed = true;
+      }
+      if ((Number(bag.extraShield) || 0) > 0) {
+        bag.extraShield -= 1;
+        currentSession.shieldsLeft += 1;
+        if (!currentSession.shieldActive) currentSession.shieldActive = true;
+        currentSession.usedBagItems.push("🛡️ 護盾卷軸");
+        activeTags.push("🛡️ 補給 +1 護盾");
+        bagUsed = true;
+      }
+      if ((Number(bag.coinBoost) || 0) > 0) {
+        bag.coinBoost -= 1;
+        currentSession.coinMultiplier = Number(((currentSession.coinMultiplier || 1) * 1.5).toFixed(2));
+        currentSession.usedBagItems.push("🍀 幸運金幣符");
+        activeTags.push("🍀 金幣 ×1.5");
+        bagUsed = true;
+      }
+      if (bagUsed) saveProgress();
+    }
+
+    applyHeroProfileToBattleHUD();
+    renderBattleBuffPills(activeTags);
 
     document.getElementById("hubView").classList.add("hidden");
     document.getElementById("resultView").classList.add("hidden");
@@ -1041,6 +2014,10 @@
 
     updateBattleHud();
     renderCurrentQuestion();
+
+    if (activeTags.length > 0) {
+      showToast(`✨ 戰前應援啟動：${activeTags.slice(0, 3).join("、")}`);
+    }
   }
 
   function updateBattleHud() {
@@ -1063,7 +2040,7 @@
     ffBtn.classList.toggle("opacity-50", ffBtn.disabled);
 
     document.getElementById("shieldBtnText").textContent = currentSession.shieldActive
-      ? "🛡️ 護盾已啟動"
+      ? `🛡️ 護盾已啟動 (剩 ${currentSession.shieldsLeft} 次)`
       : `魔法護盾 (剩 ${currentSession.shieldsLeft} 次)`;
     shBtn.disabled = currentSession.shieldsLeft <= 0 || currentSession.shieldActive || currentSession.answeredCurrent;
     shBtn.classList.toggle("opacity-50", shBtn.disabled);
@@ -1811,6 +2788,28 @@
     document.getElementById("algebraBuildArena").classList.remove("hidden");
     document.getElementById("algebraBuildInstruction").textContent =
       cfg.instruction || "🧪 點擊下方卡牌，組裝正確代數式！";
+    // 字卡隨機擺放（每題只洗牌一次；只影響顯示次序，唔影響 token 索引同答案判定）
+    const n = cfg.tokens.length;
+    const sameOrderOrPrefix = (ord) => {
+      const isIdentity = ord.every((idx, k) => idx === k);
+      const startsWithTarget =
+        Array.isArray(cfg.targetTokens) &&
+        cfg.targetTokens.length > 0 &&
+        cfg.tokens.length >= cfg.targetTokens.length &&
+        cfg.targetTokens.every((t, k) => cfg.tokens[ord[k]] === t);
+      return isIdentity || startsWithTarget;
+    };
+    let order;
+    let tries = 0;
+    do {
+      order = Array.from({ length: n }, (_, i) => i);
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      tries++;
+    } while (n > 1 && sameOrderOrPrefix(order) && tries < 20);
+    currentSession.algebraTokenOrder = order;
     renderAlgebraBuildView(cfg);
   }
 
@@ -1847,8 +2846,13 @@
         .join("");
     }
 
-    tokensEl.innerHTML = cfg.tokens
-      .map((val, idx) => {
+    const displayOrder =
+      Array.isArray(currentSession.algebraTokenOrder) && currentSession.algebraTokenOrder.length === cfg.tokens.length
+        ? currentSession.algebraTokenOrder
+        : cfg.tokens.map((_, i) => i);
+    tokensEl.innerHTML = displayOrder
+      .map((idx) => {
+        const val = cfg.tokens[idx];
         const used = currentSession.algebraBuiltIndices.includes(idx);
         return `
           <button type="button" translate="no" onclick="pickAlgebraToken(${idx})" ${used || solved ? "disabled" : ""}
@@ -3213,11 +4217,19 @@
         }
       }
 
+      earnedCoins = Math.round(earnedCoins * (currentSession.coinMultiplier || 1));
+
       const isFever = currentSession.combo >= 2;
       playTone(isFever ? "crit" : "laser");
 
       currentSession.sessionCoins += earnedCoins;
-      userSave.coins += earnedCoins;
+      grantCoins(earnedCoins);
+      let qExp = 15 + (!currentSession.hasFailedCurrent ? 5 : 0) + (currentSession.bonusExpPerQ || 0);
+      if (currentSession.mode === "clinic" && !currentSession.hasFailedCurrent) {
+        qExp += 10;
+      }
+      currentSession.sessionExp = (Number(currentSession.sessionExp) || 0) + qExp;
+      grantExp(qExp, "答對題目");
       saveProgress();
       document.getElementById("headerCoins").textContent = userSave.coins;
 
@@ -3518,6 +4530,9 @@
       };
       saveProgress();
     }
+
+    const bossExp = 120 + (overallScore >= 85 ? 80 : 0);
+    grantExp(bossExp, "章節小 BOSS 總評估");
   }
 
   function renderRadarChartSVG(axes) {
@@ -3582,6 +4597,8 @@
     `;
   }
 
+  let resultNextTarget = null;
+
   function finishQuizSession() {
     if (speedTimerInterval) clearInterval(speedTimerInterval);
     playTone("win");
@@ -3597,13 +4614,23 @@
     if (ratio >= 0.85) starsEarned = 3;
     else if (ratio >= 0.5) starsEarned = 2;
 
+    userSave.rpg = ensureRpgSave(userSave.rpg);
+    let bonusExp = 50 + (starsEarned === 3 ? 40 : 0);
+
     if (currentSession.mode === "topic" && currentSession.topicId) {
       const prev = userSave.stars[currentSession.topicId] || 0;
       if (starsEarned > prev) {
         userSave.stars[currentSession.topicId] = starsEarned;
-        saveProgress();
       }
+      if (!userSave.rpg.firstClearTopics.includes(currentSession.topicId)) {
+        userSave.rpg.firstClearTopics.push(currentSession.topicId);
+        bonusExp += 60;
+      }
+      saveProgress();
     }
+
+    const totalRunExp = (Number(currentSession.sessionExp) || 0) + bonusExp;
+    const expRes = grantExp(bonusExp, "副本通關");
 
     document.getElementById("resultStarsDisplay").textContent =
       "⭐".repeat(starsEarned) + "☆".repeat(3 - starsEarned);
@@ -3618,12 +4645,86 @@
     document.getElementById("resultSubtext").textContent =
       currentSession.mode === "clinic"
         ? "錯題急症室復仇成功，一擊必殺嘅怪獸已經從錯題本移除！"
-        : "金幣同星星已經存入你嘅勇者檔案，返大廳睇下解鎖咗新稱號未！";
+        : "金幣、星星同冒險經驗已經存入你嘅勇者檔案！";
 
     document.getElementById("statFirstTry").textContent = `${correct} / ${total}`;
     document.getElementById("statMaxCombo").textContent = `${currentSession.maxCombo} 🔥`;
     document.getElementById("statEarnedCoins").textContent = `+${currentSession.sessionCoins} 🪙`;
     document.getElementById("statEarnedStars").textContent = `${starsEarned} ⭐`;
+
+    const expPanel = document.getElementById("resultExpPanel");
+    if (expPanel && expRes && expRes.levelInfo) {
+      const lv = expRes.levelInfo;
+      expPanel.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-xs font-black">Lv.${lv.level}</span>
+            <span class="font-black text-indigo-950 text-sm sm:text-base">${escapeHtml(lv.title)}</span>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-purple-600 text-white text-xs font-black">本場總計 +${totalRunExp} EXP</span>
+        </div>
+        <div class="w-full h-3 bg-white rounded-full overflow-hidden border border-indigo-200">
+          <div class="rpg-exp-bar h-full rounded-full" style="width: ${lv.pct}%"></div>
+        </div>
+        <div class="text-xs font-bold text-slate-600">
+          ${lv.isMax ? "👑 已達勇者最高等級！" : `目前 ${lv.exp} ／ ${lv.nextMin} EXP（再拎 ${lv.expToNext} EXP 升級）`}
+        </div>
+      `;
+    }
+
+    // 下一關主線按鈕
+    const nextMainBtn = document.getElementById("resultNextMainBtn");
+    resultNextTarget = getActiveMainQuest();
+    if (nextMainBtn) {
+      if (currentSession.mode === "topic" && resultNextTarget && !resultNextTarget.allCleared && resultNextTarget.id !== currentSession.topicId) {
+        nextMainBtn.classList.remove("hidden");
+        nextMainBtn.textContent =
+          resultNextTarget.type === "exam"
+            ? `👑 挑戰章節 BOSS：${resultNextTarget.examMeta.bossName}`
+            : `⚔️ 下一關主線：${resultNextTarget.unit.id}`;
+      } else {
+        nextMainBtn.classList.add("hidden");
+      }
+    }
+
+    // 副任按鈕
+    const sideBtn = document.getElementById("resultSideQuestBtn");
+    if (sideBtn) {
+      const hasSide = Boolean(
+        currentSession.mode === "topic" &&
+          currentSession.topicId &&
+          window.P5MiniGames &&
+          window.P5MiniGames.hasTopicGames(currentSession.topicId)
+      );
+      sideBtn.classList.toggle("hidden", !hasSide);
+      if (hasSide && window.P5RpgWorld) {
+        const b = window.P5RpgWorld.getTopicSideQuestBuff(currentSession.topicId, userSave);
+        sideBtn.textContent = `📜 本關副任（Buff Lv.${b.level} · ${b.cleared}／${b.total}）`;
+      }
+    }
+  }
+
+  function goToNextMainQuest() {
+    const target = resultNextTarget || getActiveMainQuest();
+    if (!target) {
+      goHome();
+      return;
+    }
+    document.getElementById("resultView").classList.add("hidden");
+    if (target.type === "exam") {
+      startBookAssessment(target.id);
+    } else {
+      prepareTopic(target.id);
+    }
+  }
+
+  function openCurrentTopicSideQuests() {
+    const tId = currentSession.topicId;
+    goHome();
+    if (tId) {
+      guildTopicFilter = tId;
+    }
+    setHubTab("sidequests");
   }
 
   function retryCurrentTopic() {
@@ -3676,11 +4777,12 @@
       return;
     }
 
+    lastMiniGameReturn = "hub";
     activeMiniGameTopicId = topicId;
     const roadmapMeta = CURRICULUM_ROADMAP.find((u) => u.topicId === topicId);
     document.getElementById("mgHubTitle").textContent = `${roadmapMeta ? roadmapMeta.unitTitle : "數學課題"} · 數學遊樂場`;
     document.getElementById("mgHubSubtitle").textContent =
-      "透過 Matific 式具象教具同數感小遊戲熱身，再挑戰怪獸副本更加得心應手！";
+      "完成探索模式仲可以為對應主線副本解鎖戰前應援 Buff（護盾／透視鏡／金幣加成）！";
 
     document.getElementById("hubView").classList.add("hidden");
     document.getElementById("quizView").classList.add("hidden");
@@ -3781,7 +4883,13 @@
     activeMiniGameId = gameId;
     activeMiniGame = game;
 
+    const prevBuffLevel = window.P5RpgWorld
+      ? window.P5RpgWorld.getTopicSideQuestBuff(topicId, userSave).level
+      : 0;
+    let mgExpGained = 0;
+
     document.getElementById("miniGameHubView").classList.add("hidden");
+    document.getElementById("hubView").classList.add("hidden");
     document.getElementById("miniGamePlayView").classList.remove("hidden");
     document.getElementById("miniGameResultPanel").classList.add("hidden");
 
@@ -3878,8 +4986,7 @@
       showToast,
       vfx,
       awardCoins(amount) {
-        const n = Math.max(0, Math.floor(Number(amount) || 0));
-        userSave.coins += n;
+        grantCoins(amount);
         saveProgress();
         document.getElementById("headerCoins").textContent = userSave.coins;
         return userSave.coins;
@@ -3926,6 +5033,7 @@
         if (!userSave.minigames || typeof userSave.minigames !== "object") {
           userSave.minigames = {};
         }
+        userSave.rpg = ensureRpgSave(userSave.rpg);
         const prev = userSave.minigames[gId] || { exploreCleared: false, bestArcadeScore: 0, plays: 0 };
         userSave.minigames[gId] = {
           exploreCleared: Boolean(prev.exploreCleared || (mode === "explore" && cleared)),
@@ -3935,6 +5043,21 @@
               : Number(prev.bestArcadeScore) || 0,
           plays: (Number(prev.plays) || 0) + 1
         };
+
+        let gained = 0;
+        if (mode === "explore" && cleared) {
+          gained = 50;
+          if (!userSave.rpg.firstClearGames.includes(gId)) {
+            userSave.rpg.firstClearGames.push(gId);
+            gained += 80;
+          }
+        } else if (mode === "arcade") {
+          gained = Math.min(60, Math.max(20, Math.round((Number(score) || 0) / 10)));
+        } else {
+          gained = 15;
+        }
+        mgExpGained += gained;
+        grantExp(gained, "副任小遊戲");
         saveProgress();
       },
       finishRun(summary) {
@@ -3950,6 +5073,36 @@
         document.getElementById("mgResultCoins").textContent = `+${summary.coinsEarned || 0} 🪙`;
         document.getElementById("mgResultStatus").textContent = summary.cleared ? "已通關 ✅" : "繼續加油 💪";
         document.getElementById("mgResultDetail").textContent = summary.detailText || "";
+
+        const expRow = document.getElementById("mgExpGainedRow");
+        if (expRow) {
+          expRow.textContent = `+${mgExpGained} EXP`;
+        }
+
+        const buffBanner = document.getElementById("mgBuffUnlockBanner");
+        if (buffBanner && window.P5RpgWorld) {
+          const newBuff = window.P5RpgWorld.getTopicSideQuestBuff(topicId, userSave);
+          if (newBuff.hasGames) {
+            buffBanner.classList.remove("hidden");
+            if (newBuff.level > prevBuffLevel) {
+              buffBanner.innerHTML = `🎉 主線應援 Buff 升級至 <strong>Lv.${newBuff.level}</strong>！下次進入主線副本自動享有：${escapeHtml(newBuff.tags.join("、"))}`;
+            } else if (newBuff.level > 0) {
+              buffBanner.innerHTML = `✅ 主線應援 <strong>Lv.${newBuff.level}</strong> 已啟動（${escapeHtml(newBuff.tags.join("、"))}）· ${escapeHtml(newBuff.nextGoalText)}`;
+            } else {
+              buffBanner.innerHTML = `💡 完成「探索模式」通關，即可為對應主線副本解鎖開場護盾 Buff！`;
+            }
+          } else {
+            buffBanner.classList.add("hidden");
+          }
+        }
+
+        const mainBtn = document.getElementById("mgGoMainQuestBtn");
+        if (mainBtn) {
+          const unit = CURRICULUM_ROADMAP.find((u) => u.topicId === topicId && u.status === "unlocked");
+          const canGo = Boolean(unit && topicsData.some((t) => t.topicId === topicId) && isUnitPlayableInMode(unit).playable);
+          mainBtn.classList.toggle("hidden", !canGo);
+        }
+
         panel.classList.remove("hidden");
 
         if (trophyEl) {
@@ -3982,7 +5135,10 @@
   function closeMiniGamePlay() {
     unmountActiveMiniGame();
     document.getElementById("miniGamePlayView").classList.add("hidden");
-    if (activeMiniGameTopicId) {
+    if (lastMiniGameReturn === "guild") {
+      goHome();
+      setHubTab("sidequests");
+    } else if (activeMiniGameTopicId) {
       openMiniGameHub(activeMiniGameTopicId);
     } else {
       goHome();
@@ -3992,6 +5148,17 @@
   function retryCurrentMiniGame() {
     if (activeMiniGameTopicId && activeMiniGameId) {
       launchMiniGame(activeMiniGameTopicId, activeMiniGameId);
+    }
+  }
+
+  function goMainQuestFromMiniGame() {
+    const targetTopicId = activeMiniGameTopicId;
+    unmountActiveMiniGame();
+    document.getElementById("miniGamePlayView").classList.add("hidden");
+    if (targetTopicId && topicsData.some((t) => t.topicId === targetTopicId)) {
+      prepareTopic(targetTopicId);
+    } else {
+      goHome();
     }
   }
 
@@ -4070,11 +5237,19 @@
   }
 
   function resetStudentProgress() {
-    userSave = { stars: {}, mistakes: [], coins: 0, assessments: {}, minigames: {} };
+    userSave = {
+      stars: {},
+      mistakes: [],
+      coins: 0,
+      assessments: {},
+      minigames: {},
+      rpg: createDefaultRpgState()
+    };
+    selectedMapNode = null;
     saveProgress();
     closeTeacherModal();
     goHome();
-    showToast("🧹 已清除學生金幣、星星與錯題紀錄");
+    showToast("🧹 已清除學生金幣、星星、RPG 經驗與錯題紀錄");
   }
 
   function showToast(msg) {
@@ -4099,6 +5274,7 @@
       mistakes: Array.isArray(userSave.mistakes) ? userSave.mistakes : [],
       assessments: userSave.assessments && typeof userSave.assessments === "object" ? userSave.assessments : {},
       minigames: userSave.minigames && typeof userSave.minigames === "object" ? userSave.minigames : {},
+      rpg: ensureRpgSave(userSave.rpg),
       items: {
         fiftyFiftyPerRun: 2,
         shieldsPerRun: 1
@@ -4195,11 +5371,13 @@
         assessments: parsed.assessments && typeof parsed.assessments === "object" ? parsed.assessments : {},
         minigames: parsed.minigames && typeof parsed.minigames === "object" ? parsed.minigames : {}
       };
+      normalized.rpg = ensureRpgSave(parsed.rpg, normalized);
 
       const decodedStars = Object.values(normalized.stars).reduce((sum, n) => sum + (Number(n) || 0), 0);
+      const lvInfo = window.P5RpgWorld ? window.P5RpgWorld.getLevelInfo(normalized.rpg.exp) : { level: 1 };
       pendingRestoreData = normalized;
       document.getElementById("saveRestoreConfirmText").textContent =
-        `🔍 驗證成功！這份進度碼包含：⭐ 總星數 ${decodedStars} 粒、🪙 金幣 ${normalized.coins} 個（錯題 ${normalized.mistakes.length} 題）。確定要還原嗎？`;
+        `🔍 驗證成功！包含：Lv.${lvInfo.level}、⭐ ${decodedStars} 星、🪙 金幣 ${normalized.coins} 個（錯題 ${normalized.mistakes.length} 題）。確定要還原嗎？`;
       confirmBox.classList.remove("hidden");
       playTone("pop");
     } catch (_) {
@@ -4216,7 +5394,8 @@
       coins: pendingRestoreData.coins,
       mistakes: pendingRestoreData.mistakes,
       assessments: pendingRestoreData.assessments || {},
-      minigames: pendingRestoreData.minigames || {}
+      minigames: pendingRestoreData.minigames || {},
+      rpg: ensureRpgSave(pendingRestoreData.rpg)
     };
     saveProgress();
     pendingRestoreData = null;
@@ -4233,6 +5412,19 @@
 
   // 匯出全域 API 供 HTML onclick 呼叫
   window.setSemesterTab = setSemesterTab;
+  window.setHubTab = setHubTab;
+  window.toggleStrictMode = toggleStrictMode;
+  window.selectMapNode = selectMapNode;
+  window.startActiveMainQuest = startActiveMainQuest;
+  window.goToNextMainQuest = goToNextMainQuest;
+  window.openCurrentTopicSideQuests = openCurrentTopicSideQuests;
+  window.openSideQuestsForTopic = openSideQuestsForTopic;
+  window.goMainQuestFromMiniGame = goMainQuestFromMiniGame;
+  window.setGuildTopicFilter = setGuildTopicFilter;
+  window.setGuildMode = setGuildMode;
+  window.launchSideQuest = launchSideQuest;
+  window.buyShopItem = buyShopItem;
+  window.equipShopItem = equipShopItem;
   window.goHome = goHome;
   window.toggleSound = toggleSound;
   window.prepareTopic = prepareTopic;

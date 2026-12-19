@@ -34,10 +34,22 @@
     return getTopicGames(topicId).find((g) => g.gameId === gameId) || null;
   }
 
+  function getRegisteredTopicIds() {
+    return Object.keys(topicGamesMap);
+  }
+
+  function getAllGames() {
+    return Object.keys(topicGamesMap).reduce((list, topicId) => {
+      return list.concat(getTopicGames(topicId));
+    }, []);
+  }
+
   window.P5MiniGames = {
     registerTopicGames,
     getTopicGames,
     hasTopicGames,
-    getGame
+    getGame,
+    getRegisteredTopicIds,
+    getAllGames
   };
 })();

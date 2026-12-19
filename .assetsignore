@@ -1,0 +1,12 @@
+.git/
+.github/
+.gitignore
+.assetsignore
+AGENTS.md
+BUG_REPORT.md
+docs/
+netlify.toml
+qa_check.py
+run_qa.bat
+tools/
+wrangler.jsonc
