@@ -305,6 +305,7 @@
       examId: null,
       examConfig: null,
       examRecords: [],
+      isVariantMode: false,
       questions: [],
       currentIndex: 0,
       firstTryCorrect: 0,
@@ -1752,11 +1753,15 @@
       const unit = CURRICULUM_ROADMAP.find((u) => u.topicId === topic.topicId);
       const lore = unit ? window.P5RpgWorld.STAGE_LORE[unit.id] : null;
       const buff = window.P5RpgWorld.getTopicSideQuestBuff(topic.topicId, userSave);
-      if (lore || buff.hasGames) {
+      const variantActive = !previewOnly && shouldUseTopicVariants(topic.topicId);
+      if (lore || buff.hasGames || variantActive) {
         const buffText = buff.hasGames
           ? buff.level > 0
             ? `<div class="flex flex-wrap items-center gap-1.5 pt-1"><span class="rpg-buff-pill">✨ 副任應援 Lv.${buff.level} 已啟動：${escapeHtml(buff.tags.join("、"))}</span></div>`
             : `<div class="text-[11px] font-bold text-emerald-800 pt-1">💡 提示：點擊下方「先玩小遊戲熱身」通關 1 關，即可贏取免費開場護盾！</div>`
+          : "";
+        const variantText = variantActive
+          ? `<div class="pt-1"><span class="inline-flex items-center px-2.5 py-1 rounded-full bg-purple-100 border border-purple-300 text-purple-900 text-[11px] font-black">🎲 無限變題特訓已解鎖：今場重玩將自動出全新數字與情境！</span></div>`
           : "";
         csRpgEl.innerHTML = `
           ${
@@ -1771,6 +1776,7 @@
               : ""
           }
           ${buffText}
+          ${variantText}
         `;
         csRpgEl.classList.remove("hidden");
       } else {
@@ -1855,13 +1861,37 @@
     showToast("🖼️ 秘笈筆記圖片已開始下載！可於 iPad / 電腦隨時溫習！");
   }
 
+  function shouldUseTopicVariants(topicId) {
+    return Boolean(
+      window.P5QuestionVariants &&
+      topicId &&
+      (Number(userSave.stars && userSave.stars[topicId]) || 0) >= 1
+    );
+  }
+
+  function shouldUseExamVariants(examId) {
+    return Boolean(
+      window.P5QuestionVariants &&
+      examId &&
+      userSave.assessments &&
+      userSave.assessments[examId] &&
+      (Number(userSave.assessments[examId].bestScore) || 0) >= 60
+    );
+  }
+
   function confirmStartQuiz() {
     closeCheatSheetModal();
     const topic = topicsData.find((t) => t.topicId === pendingTopicId);
     if (!topic) return;
-    // 依 Level 1 -> Level 2 -> Level 3 排序題目
-    const ordered = JSON.parse(JSON.stringify(topic.questions)).sort((a, b) => (a.level || 1) - (b.level || 1));
-    startQuizSession("topic", topic.topicId, ordered);
+    const useVariants = shouldUseTopicVariants(topic.topicId);
+    const ordered = window.P5QuestionVariants
+      ? window.P5QuestionVariants.buildSessionQuestions(topic.questions, {
+          mode: "topic",
+          useVariants,
+          shuffleWithinLevel: useVariants
+        })
+      : JSON.parse(JSON.stringify(topic.questions)).sort((a, b) => (a.level || 1) - (b.level || 1));
+    startQuizSession("topic", topic.topicId, ordered, { isVariantMode: useVariants });
   }
 
   function startMistakeClinic() {
@@ -1871,7 +1901,15 @@
       return;
     }
     const firstTopic = topicsData.find((t) => !t.locked);
-    startQuizSession("clinic", firstTopic ? firstTopic.topicId : null, JSON.parse(JSON.stringify(mistakeQs)));
+    const useVariants = Boolean(window.P5QuestionVariants);
+    const clinicQs = useVariants
+      ? window.P5QuestionVariants.buildSessionQuestions(mistakeQs, {
+          mode: "clinic",
+          useVariants: true,
+          shuffleWithinLevel: false
+        })
+      : JSON.parse(JSON.stringify(mistakeQs));
+    startQuizSession("clinic", firstTopic ? firstTopic.topicId : null, clinicQs, { isVariantMode: useVariants });
   }
 
   function applyHeroProfileToBattleHUD() {
@@ -1909,12 +1947,20 @@
       return;
     }
     const boss = exam.boss || { type: "golem", name: "冊別守護小 BOSS", maxHp: 1500 };
+    const useVariants = shouldUseExamVariants(exam.examId);
     currentSession = createEmptySession();
     currentSession.mode = "assessment";
     currentSession.examId = exam.examId;
     currentSession.examConfig = exam;
     currentSession.examRecords = [];
-    currentSession.questions = JSON.parse(JSON.stringify(exam.questions));
+    currentSession.isVariantMode = useVariants;
+    currentSession.questions = window.P5QuestionVariants
+      ? window.P5QuestionVariants.buildSessionQuestions(exam.questions, {
+          mode: "assessment",
+          useVariants,
+          shuffleWithinLevel: useVariants
+        })
+      : JSON.parse(JSON.stringify(exam.questions));
     currentSession.monsterMaxHp = Number(boss.maxHp) || 1500;
     currentSession.monsterHp = currentSession.monsterMaxHp;
     currentSession.questionStartTime = Date.now();
@@ -1941,10 +1987,11 @@
   // =========================================================================
   // 8. 戰鬥關卡啟動與狀態更新
   // =========================================================================
-  function startQuizSession(mode, topicId, questions) {
+  function startQuizSession(mode, topicId, questions, opts) {
     currentSession = createEmptySession();
     currentSession.mode = mode;
     currentSession.topicId = topicId;
+    currentSession.isVariantMode = Boolean(opts && opts.isVariantMode);
     currentSession.questions = questions;
     currentSession.questionStartTime = Date.now();
 
@@ -2150,6 +2197,16 @@
         unitBadge.classList.remove("hidden");
       } else {
         unitBadge.classList.add("hidden");
+      }
+    }
+
+    const variantBadge = document.getElementById("variantModeBadge");
+    if (variantBadge) {
+      if (currentSession.isVariantMode) {
+        variantBadge.textContent = currentSession.mode === "clinic" ? "🩺 變題復仇特訓" : "🎲 無限變題特訓";
+        variantBadge.classList.remove("hidden");
+      } else {
+        variantBadge.classList.add("hidden");
       }
     }
 
@@ -3479,7 +3536,7 @@
             <rect x="65" y="97" width="180" height="48" fill="#FDE68A" stroke="#D97706" stroke-width="3"/>
             <text x="155" y="126" text-anchor="middle" font-size="13" font-weight="900" fill="#92400E">${v.outerW} × ${botH}</text>
             <line x1="65" y1="97" x2="245" y2="97" stroke="#DC2626" stroke-width="3" stroke-dasharray="6,3"/>
-            <text x="102" y="18" text-anchor="middle" font-size="12" font-weight="900" fill="#0369A1">12 - 7 = ${topW} cm</text>
+            <text x="102" y="18" text-anchor="middle" font-size="12" font-weight="900" fill="#0369A1">${v.outerW} - ${v.cutW} = ${topW} cm</text>
             <text x="155" y="166" text-anchor="middle" font-size="13" font-weight="900" fill="#1E293B">底 ${v.outerW} cm</text>
             <text x="38" y="88" text-anchor="middle" font-size="12" font-weight="900" fill="#1E293B">總高 ${v.outerH}cm</text>
           </svg>
@@ -4533,6 +4590,9 @@
 
     const bossExp = 120 + (overallScore >= 85 ? 80 : 0);
     grantExp(bossExp, "章節小 BOSS 總評估");
+    if (prevBest < 60 && overallScore >= 60 && window.P5QuestionVariants) {
+      showToast("🎲 已解鎖本冊「無限變題特訓」：下次重戰小 BOSS 將自動出全新題目！");
+    }
   }
 
   function renderRadarChartSVG(axes) {
@@ -4619,14 +4679,18 @@
 
     if (currentSession.mode === "topic" && currentSession.topicId) {
       const prev = userSave.stars[currentSession.topicId] || 0;
+      const wasFirstClear = !userSave.rpg.firstClearTopics.includes(currentSession.topicId);
       if (starsEarned > prev) {
         userSave.stars[currentSession.topicId] = starsEarned;
       }
-      if (!userSave.rpg.firstClearTopics.includes(currentSession.topicId)) {
+      if (wasFirstClear) {
         userSave.rpg.firstClearTopics.push(currentSession.topicId);
         bonusExp += 60;
       }
       saveProgress();
+      if (prev < 1 && starsEarned >= 1 && window.P5QuestionVariants) {
+        showToast("🎲 首次通關解鎖「無限變題特訓」：下次重玩此關會自動出全新題目！");
+      }
     }
 
     const totalRunExp = (Number(currentSession.sessionExp) || 0) + bonusExp;
@@ -4733,8 +4797,15 @@
     } else if (currentSession.topicId) {
       const topic = topicsData.find((t) => t.topicId === currentSession.topicId);
       if (topic) {
-        const ordered = JSON.parse(JSON.stringify(topic.questions)).sort((a, b) => (a.level || 1) - (b.level || 1));
-        startQuizSession("topic", topic.topicId, ordered);
+        const useVariants = shouldUseTopicVariants(topic.topicId);
+        const ordered = window.P5QuestionVariants
+          ? window.P5QuestionVariants.buildSessionQuestions(topic.questions, {
+              mode: "topic",
+              useVariants,
+              shuffleWithinLevel: useVariants
+            })
+          : JSON.parse(JSON.stringify(topic.questions)).sort((a, b) => (a.level || 1) - (b.level || 1));
+        startQuizSession("topic", topic.topicId, ordered, { isVariantMode: useVariants });
       }
     }
   }
