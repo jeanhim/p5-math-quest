@@ -1162,6 +1162,9 @@
     renderAssessmentCards();
     if (activeHubTab === "sidequests") renderSideQuestGuild();
     if (activeHubTab === "shop") renderRpgShop();
+    if (window.P5TownLobby) {
+      window.P5TownLobby.syncState(getTownSnapshot());
+    }
   }
 
   function renderQuestTracker(activeMain) {
@@ -1968,6 +1971,7 @@
     applyHeroProfileToBattleHUD();
     renderBattleBuffPills([]);
 
+    if (window.P5TownLobby) window.P5TownLobby.pause();
     document.getElementById("hubView").classList.add("hidden");
     document.getElementById("resultView").classList.add("hidden");
     const assessView = document.getElementById("assessmentResultView");
@@ -2053,6 +2057,7 @@
     applyHeroProfileToBattleHUD();
     renderBattleBuffPills(activeTags);
 
+    if (window.P5TownLobby) window.P5TownLobby.pause();
     document.getElementById("hubView").classList.add("hidden");
     document.getElementById("resultView").classList.add("hidden");
     const assessView = document.getElementById("assessmentResultView");
@@ -4855,6 +4860,7 @@
     document.getElementById("mgHubSubtitle").textContent =
       "完成探索模式仲可以為對應主線副本解鎖戰前應援 Buff（護盾／透視鏡／金幣加成）！";
 
+    if (window.P5TownLobby) window.P5TownLobby.pause();
     document.getElementById("hubView").classList.add("hidden");
     document.getElementById("quizView").classList.add("hidden");
     document.getElementById("resultView").classList.add("hidden");
@@ -5246,6 +5252,7 @@
     if (mgPlayView) mgPlayView.classList.add("hidden");
     document.getElementById("hubView").classList.remove("hidden");
     renderHub();
+    if (window.P5TownLobby) window.P5TownLobby.resume();
   }
 
   // =========================================================================
@@ -5481,6 +5488,251 @@
     document.getElementById("saveRestoreConfirmBox").classList.add("hidden");
   }
 
+  // =========================================================================
+  // 14. 2D 勇者冒險小鎮整合橋接（assets/town_lobby.js）
+  // =========================================================================
+  function getActiveQuestLabel(active) {
+    if (!active) return "";
+    if (active.type === "exam") {
+      return (active.examMeta && active.examMeta.title) || "冊別小 BOSS 總評估";
+    }
+    return (active.unit && active.unit.unitTitle) || "";
+  }
+
+  function getTownSnapshot() {
+    userSave.rpg = ensureRpgSave(userSave.rpg);
+    const rank = getCurrentHeroRank();
+    const profile = window.P5RpgWorld
+      ? window.P5RpgWorld.getHeroProfile(userSave, rank)
+      : { icon: rank.icon, auraIcon: "🗡️", auraLabel: "初心者木劍", levelInfo: { level: 1, title: rank.title } };
+    const allGames = window.P5MiniGames ? window.P5MiniGames.getAllGames() : [];
+    const clearedGamesCount = allGames.filter(
+      (g) => userSave.minigames && userSave.minigames[g.gameId] && userSave.minigames[g.gameId].exploreCleared
+    ).length;
+    const unlockedUnits = CURRICULUM_ROADMAP.filter((u) => u.status === "unlocked" && u.topicId);
+    const clearedTopicsCount = unlockedUnits.filter(
+      (u) => (Number(userSave.stars && userSave.stars[u.topicId]) || 0) >= 1
+    ).length;
+    const availableExams = BOOK_ASSESSMENTS.filter((ex) => examsData.some((e) => e.examId === ex.examId));
+    const clearedExamsCount = availableExams.filter(
+      (ex) =>
+        userSave.assessments &&
+        userSave.assessments[ex.examId] &&
+        (Number(userSave.assessments[ex.examId].bestScore) || 0) >= 60
+    ).length;
+    const bag = userSave.rpg.bag || {};
+    const bagCount =
+      (Number(bag.extraFiftyFifty) || 0) + (Number(bag.extraShield) || 0) + (Number(bag.coinBoost) || 0);
+    const activeQuest = getActiveMainQuest();
+    const activeQuestTitle = getActiveQuestLabel(activeQuest);
+
+    return {
+      heroIcon: profile.icon,
+      auraIcon: profile.auraIcon || "🗡️",
+      auraLabel: profile.auraLabel || "初心者木劍",
+      level: profile.levelInfo.level,
+      rankTitle: profile.levelInfo.title,
+      coins: Number(userSave.coins) || 0,
+      mistakesCount: getValidMistakeQuestions().length,
+      clearedGamesCount,
+      totalGamesCount: allGames.length,
+      clearedTopicsCount,
+      unlockedTopicsCount: unlockedUnits.length,
+      clearedExamsCount,
+      totalExamsCount: availableExams.length,
+      bagCount,
+      activeQuest: activeQuest && !activeQuest.allCleared ? activeQuest : null,
+      activeQuestTitle: activeQuest && !activeQuest.allCleared ? activeQuestTitle : ""
+    };
+  }
+
+  function closeTownFacilityModal() {
+    const modal = document.getElementById("townFacilityModal");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  function openTownPortalModal() {
+    const modal = document.getElementById("townFacilityModal");
+    if (!modal) return;
+    closeTownNpcBubble();
+    const active = getActiveMainQuest();
+    const activeLabel = getActiveQuestLabel(active);
+    document.getElementById("townFacilityBadge").textContent = "⚔️ 主線冒險傳送門";
+    document.getElementById("townFacilityBadge").className = "px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900 text-[11px] font-black";
+    document.getElementById("townFacilityTitle").textContent = "選擇你要出發嘅主線課題！";
+    document.getElementById("townFacilitySubtitle").textContent = "首次通關後重玩會自動解鎖「🎲 無限變題特訓」！";
+
+    const recHtml = active && !active.allCleared && activeLabel
+      ? `<div class="rounded-2xl bg-purple-50 border-2 border-purple-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+           <div>
+             <div class="text-xs font-black text-purple-700">🎯 奧利導師推薦下一關</div>
+             <div class="text-base font-black text-slate-900 mt-0.5">${escapeHtml(activeLabel)}</div>
+           </div>
+           <button type="button" onclick="closeTownFacilityModal(); startActiveMainQuest()"
+             class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black text-sm btn-3d shrink-0">
+             🚀 立即出發
+           </button>
+         </div>`
+      : "";
+
+    const unitsHtml = CURRICULUM_ROADMAP.map((u) => {
+      const unlocked = u.status === "unlocked" && u.topicId;
+      const playCheck = unlocked ? isUnitPlayableInMode(u) : { playable: false };
+      const stars = unlocked ? Number(userSave.stars && userSave.stars[u.topicId]) || 0 : 0;
+      const starStr = unlocked ? "★".repeat(stars) + "☆".repeat(3 - stars) : "🔒";
+      return `
+        <button type="button" ${unlocked && playCheck.playable ? `onclick="closeTownFacilityModal(); prepareTopic('${escapeHtml(u.topicId)}')"` : "disabled"}
+          class="text-left p-3.5 rounded-2xl border-2 transition ${
+            unlocked && playCheck.playable
+              ? "bg-white hover:bg-indigo-50 border-indigo-200 cursor-pointer"
+              : "bg-slate-50 border-slate-200 opacity-60 cursor-not-allowed"
+          }">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xl">${u.icon}</span>
+            <span class="text-xs font-black ${stars > 0 ? "text-amber-500" : "text-slate-400"}">${starStr}</span>
+          </div>
+          <div class="text-sm font-black text-slate-900 mt-1">${escapeHtml(u.unitTitle)}</div>
+          <div class="text-[11px] font-bold text-slate-500 mt-0.5">${escapeHtml(u.semesterLabel)}</div>
+        </button>
+      `;
+    }).join("");
+
+    document.getElementById("townFacilityBody").innerHTML = `${recHtml}<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${unitsHtml}</div>`;
+    modal.classList.remove("hidden");
+  }
+
+  function openTownBossModal() {
+    const modal = document.getElementById("townFacilityModal");
+    if (!modal) return;
+    closeTownNpcBubble();
+    document.getElementById("townFacilityBadge").textContent = "👑 小 BOSS 競技場";
+    document.getElementById("townFacilityBadge").className = "px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-900 text-[11px] font-black";
+    document.getElementById("townFacilityTitle").textContent = "冊別綜合總評估殿堂";
+    document.getElementById("townFacilitySubtitle").textContent = "每份評估 15 題，完成後即時生成六角能力雷達圖！";
+
+    const cardsHtml = BOOK_ASSESSMENTS.map((meta) => {
+      const hasExam = examsData.some((e) => e.examId === meta.examId);
+      const saved = (userSave.assessments && userSave.assessments[meta.examId]) || null;
+      const best = saved ? Number(saved.bestScore) || 0 : null;
+      return `
+        <div class="p-4 rounded-2xl border-2 ${hasExam ? "bg-orange-50/50 border-orange-200" : "bg-slate-50 border-slate-200 opacity-65"} flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-3xl">${meta.bossIcon}</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-white border border-orange-200 text-orange-900 text-xs font-black">
+                ${hasExam ? (best !== null ? `最高 ${best} 分` : "尚未挑戰") : "籌備中"}
+              </span>
+            </div>
+            <div class="text-base font-black text-slate-900 mt-2">${escapeHtml(meta.title)}</div>
+            <div class="text-xs font-bold text-slate-600 mt-0.5">${escapeHtml(meta.subtitle)}</div>
+          </div>
+          <button type="button" ${hasExam ? `onclick="closeTownFacilityModal(); startBookAssessment('${escapeHtml(meta.examId)}')"` : "disabled"}
+            class="w-full py-2.5 rounded-2xl font-black text-sm ${
+              hasExam
+                ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white btn-3d"
+                : "bg-slate-200 text-slate-500"
+            }">
+            ${hasExam ? (best !== null && best >= 60 ? "🎲 變題再戰小 BOSS" : "⚔️ 挑戰小 BOSS") : "🔒 尚未解鎖"}
+          </button>
+        </div>
+      `;
+    }).join("");
+
+    document.getElementById("townFacilityBody").innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${cardsHtml}</div>`;
+    modal.classList.remove("hidden");
+  }
+
+  function openTownLibraryModal() {
+    const modal = document.getElementById("townFacilityModal");
+    if (!modal) return;
+    closeTownNpcBubble();
+    document.getElementById("townFacilityBadge").textContent = "🎨 秘笈圖書館";
+    document.getElementById("townFacilityBadge").className = "px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[11px] font-black";
+    document.getElementById("townFacilityTitle").textContent = "可愛手繪秘笈筆記收藏館";
+    document.getElementById("townFacilitySubtitle").textContent = "隨時打開溫習口訣，仲可以下載 PNG 儲存喺 iPad！";
+
+    const unlockedUnits = CURRICULUM_ROADMAP.filter((u) => u.status === "unlocked" && u.topicId);
+    const itemsHtml = unlockedUnits.map((u) => `
+      <button type="button" onclick="closeTownFacilityModal(); openCheatSheetForTopic('${escapeHtml(u.topicId)}', true)"
+        class="text-left p-3.5 rounded-2xl bg-sky-50/70 hover:bg-sky-100 border-2 border-sky-200 transition">
+        <div class="text-2xl">${u.icon}</div>
+        <div class="text-sm font-black text-slate-900 mt-1">${escapeHtml(u.unitTitle)}</div>
+        <div class="text-xs font-bold text-sky-700 mt-0.5">📖 開啟秘笈卡 →</div>
+      </button>
+    `).join("");
+
+    document.getElementById("townFacilityBody").innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${itemsHtml}</div>`;
+    modal.classList.remove("hidden");
+  }
+
+  function openTownNpcBubble() {
+    const bubble = document.getElementById("townNpcBubble");
+    const textEl = document.getElementById("townNpcBubbleText");
+    if (!bubble || !textEl) return;
+    const s = getTownSnapshot();
+    const lines = [
+      `哈囉 Lv.${s.level} 勇者！目前你已通關 ${s.clearedTopicsCount}/${s.unlockedTopicsCount} 課主線，同 ${s.clearedGamesCount}/${s.totalGamesCount} 款副任小遊戲！`
+    ];
+    if (s.mistakesCount > 0) {
+      lines.push(`🩺 左下角「復仇急症室」有 ${s.mistakesCount} 隻錯題怪獸等你用變題打敗！`);
+    }
+    if (s.activeQuestTitle) {
+      lines.push(`建議下一站去北面「主線傳送門」挑戰《${s.activeQuestTitle}》！`);
+    } else {
+      lines.push("你已經好勁啦！試下重玩已通關課題，體驗「🎲 無限變題特訓」啦！");
+    }
+    textEl.textContent = lines.join(" ");
+    bubble.classList.remove("hidden");
+    playTone("pop");
+  }
+
+  function closeTownNpcBubble() {
+    const bubble = document.getElementById("townNpcBubble");
+    if (bubble) bubble.classList.add("hidden");
+  }
+
+  function scrollToTownStage() {
+    const wrap = document.getElementById("hubTownStageWrap");
+    if (wrap && typeof wrap.scrollIntoView === "function") {
+      wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  function handleTownInteract(buildingId) {
+    if (!buildingId) return;
+    if (buildingId === "portal") {
+      openTownPortalModal();
+    } else if (buildingId === "guild") {
+      closeTownNpcBubble();
+      setHubTab("sidequests");
+      const panel = document.getElementById("hubSideQuestsPanel");
+      if (panel && typeof panel.scrollIntoView === "function") {
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    } else if (buildingId === "boss") {
+      openTownBossModal();
+    } else if (buildingId === "shop") {
+      closeTownNpcBubble();
+      setHubTab("shop");
+      const panel = document.getElementById("hubShopPanel");
+      if (panel && typeof panel.scrollIntoView === "function") {
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    } else if (buildingId === "clinic") {
+      closeTownNpcBubble();
+      if (getValidMistakeQuestions().length > 0) {
+        startMistakeClinic();
+      } else {
+        playTone("win");
+        showToast("🎉 復仇急症室清空晒啦！目前 0 隻錯題怪獸，繼續保持！");
+      }
+    } else if (buildingId === "library") {
+      openTownLibraryModal();
+    } else if (buildingId === "npc_oliver") {
+      openTownNpcBubble();
+    }
+  }
+
   // 匯出全域 API 供 HTML onclick 呼叫
   window.setSemesterTab = setSemesterTab;
   window.setHubTab = setHubTab;
@@ -5551,11 +5803,26 @@
   window.requestRestoreSaveCode = requestRestoreSaveCode;
   window.confirmRestoreSaveCode = confirmRestoreSaveCode;
   window.cancelRestoreSaveCode = cancelRestoreSaveCode;
+  window.handleTownInteract = handleTownInteract;
+  window.openTownPortalModal = openTownPortalModal;
+  window.openTownBossModal = openTownBossModal;
+  window.openTownLibraryModal = openTownLibraryModal;
+  window.closeTownFacilityModal = closeTownFacilityModal;
+  window.openTownNpcBubble = openTownNpcBubble;
+  window.closeTownNpcBubble = closeTownNpcBubble;
+  window.scrollToTownStage = scrollToTownStage;
 
   // 啟動初始化
   window.addEventListener("DOMContentLoaded", async () => {
     loadProgress();
     await loadAllCartridges();
     renderHub();
+    if (window.P5TownLobby) {
+      window.P5TownLobby.init({
+        canvasId: "rpgTownCanvas",
+        onInteract: handleTownInteract,
+        getSnapshot: getTownSnapshot
+      });
+    }
   });
 })();
