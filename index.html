@@ -152,6 +152,98 @@
         </div>
       </div>
 
+      <!-- ========== 2D 繪本風可移動勇者冒險小鎮 ========== -->
+      <div id="hubTownStageWrap" class="town-stage-shell rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+          <div>
+            <h3 class="text-base sm:text-lg font-black text-emerald-900 flex items-center gap-1.5">
+              <span>🏘️</span> 數學王國 · 勇者冒險小鎮（2D 自由探索）
+            </h3>
+            <p class="text-xs font-bold text-slate-600">
+              👆 點擊地面或建築即行過去 ｜ 🕹️ iPad 觸控方向掣 ／ 電腦 WASD 移動 ｜ ⚡ 行近建築觸發任務與小遊戲
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('portal', true)"
+              class="town-building-pill px-2.5 py-1 rounded-full bg-purple-100 border border-purple-300 text-purple-900 text-xs font-black">
+              ⚔️ 主線
+            </button>
+            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('guild', true)"
+              class="town-building-pill px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-black">
+              📜 公會
+            </button>
+            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('boss', true)"
+              class="town-building-pill px-2.5 py-1 rounded-full bg-orange-100 border border-orange-300 text-orange-900 text-xs font-black">
+              👑 BOSS
+            </button>
+            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('shop', true)"
+              class="town-building-pill px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-black">
+              🎒 商店
+            </button>
+            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('clinic', true)"
+              class="town-building-pill px-2.5 py-1 rounded-full bg-rose-100 border border-rose-300 text-rose-900 text-xs font-black">
+              🩺 急症室
+            </button>
+            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('library', true)"
+              class="town-building-pill px-2.5 py-1 rounded-full bg-sky-100 border border-sky-300 text-sky-900 text-xs font-black">
+              🎨 秘笈
+            </button>
+          </div>
+        </div>
+
+        <div class="town-canvas-wrap">
+          <canvas id="rpgTownCanvas" aria-label="2D 可移動勇者冒險小鎮地圖"></canvas>
+
+          <!-- 奧利導師對話氣泡（點擊導師後彈出） -->
+          <div id="townNpcBubble" class="hidden town-npc-bubble bg-white rounded-3xl border-2 border-indigo-300 p-4 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-10 h-10 rounded-2xl bg-indigo-100 border border-indigo-300 flex items-center justify-center text-2xl shrink-0">🦉</span>
+                <div>
+                  <div class="text-sm font-black text-indigo-900">奧利導師</div>
+                  <div class="text-[11px] font-bold text-indigo-600">中央廣場嚮導</div>
+                </div>
+              </div>
+              <button type="button" onclick="closeTownNpcBubble()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-sm">✕</button>
+            </div>
+            <p id="townNpcBubbleText" class="text-xs font-bold text-slate-700 leading-relaxed"></p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="closeTownNpcBubble(); startActiveMainQuest()"
+                class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs btn-3d">
+                🚀 出征推薦主線
+              </button>
+              <button type="button" onclick="closeTownNpcBubble(); handleTownInteract('guild')"
+                class="py-2 px-3 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-black text-xs">
+                📜 去副任熱身
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 獨立無遮擋操作列：iPad 觸控方向掣 ＋ 目前位置 ＋ 互動按鈕 -->
+        <div class="town-control-bar">
+          <div class="town-dpad-grid" aria-label="角色移動方向鍵">
+            <div></div>
+            <button type="button" data-town-dir="up" class="town-dpad-btn" aria-label="向上移動">▲</button>
+            <div></div>
+            <button type="button" data-town-dir="left" class="town-dpad-btn" aria-label="向左移動">◀</button>
+            <button type="button" data-town-dir="down" class="town-dpad-btn" aria-label="向下移動">▼</button>
+            <button type="button" data-town-dir="right" class="town-dpad-btn" aria-label="向右移動">▶</button>
+          </div>
+
+          <div class="town-control-right">
+            <div id="townLocationBadge"
+              class="px-3.5 py-2 rounded-full bg-emerald-50 border-2 border-emerald-300 text-emerald-900 text-xs sm:text-sm font-black">
+              📍 中央噴泉廣場
+            </div>
+            <button type="button" id="townActionBtn" onclick="window.P5TownLobby && P5TownLobby.triggerNearby()" disabled
+              class="town-action-btn">
+              🚶 行近建築觸發互動
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- 勇者徽章收集櫃 -->
       <div class="bg-white/85 rounded-2xl p-3.5 sm:p-4 border border-indigo-100 flex flex-wrap items-center justify-between gap-3">
         <div class="text-xs sm:text-sm font-black text-slate-700 flex items-center gap-1.5">
@@ -262,14 +354,20 @@
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200 shrink-0">
-              <button type="button" id="guildModeExploreBtn" onclick="setGuildMode('explore')"
-                class="mg-mode-btn active px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm transition">
-                🧩 探索委託（5 關）
-              </button>
-              <button type="button" id="guildModeArcadeBtn" onclick="setGuildMode('arcade')"
-                class="mg-mode-btn px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm transition text-slate-700">
-                ⚡ 60 秒限時賞金
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <div class="flex flex-wrap items-center gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
+                <button type="button" id="guildModeExploreBtn" onclick="setGuildMode('explore')"
+                  class="mg-mode-btn active px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm transition">
+                  🧩 探索委託（5 關）
+                </button>
+                <button type="button" id="guildModeArcadeBtn" onclick="setGuildMode('arcade')"
+                  class="mg-mode-btn px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm transition text-slate-700">
+                  ⚡ 60 秒限時賞金
+                </button>
+              </div>
+              <button type="button" onclick="scrollToTownStage()"
+                class="px-3.5 py-2.5 rounded-2xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 font-black text-xs sm:text-sm transition">
+                🏘️ 返回勇者小鎮
               </button>
             </div>
           </div>
@@ -298,6 +396,10 @@
               錢包餘額：<span id="shopWalletCoins">0</span> 🪙
             </div>
             <div id="shopBagSummary" class="text-xs font-bold text-slate-600">背包補給：0 件</div>
+            <button type="button" onclick="scrollToTownStage()"
+              class="mt-1 px-3.5 py-2 rounded-2xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 font-black text-xs transition">
+              🏘️ 返回勇者小鎮
+            </button>
           </div>
         </div>
 
@@ -1144,6 +1246,21 @@
     </div>
   </div>
 
+  <!-- ==================== 彈窗 4：2D 小鎮建築設施入口（傳送門／BOSS 殿／秘笈館） ==================== -->
+  <div id="townFacilityModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-screen overflow-y-auto border-4 border-indigo-200 shadow-2xl p-5 sm:p-6 space-y-4 animate-pop" style="max-height: 88vh;">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+        <div>
+          <span id="townFacilityBadge" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[11px] font-black">🏘️ 勇者小鎮設施</span>
+          <h3 id="townFacilityTitle" class="text-xl sm:text-2xl font-black text-slate-900 mt-1">設施標題</h3>
+          <p id="townFacilitySubtitle" class="text-xs sm:text-sm font-bold text-slate-600 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeTownFacilityModal()" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-lg shrink-0">✕</button>
+      </div>
+      <div id="townFacilityBody" class="space-y-4"></div>
+    </div>
+  </div>
+
   <!-- 離線 file:// 備援題庫、獨立小遊戲卡帶與共用 RPG 遊戲引擎 -->
   <script src="data/topics_bundle.js"></script>
   <script src="data/exams_bundle.js"></script>
@@ -1157,6 +1274,7 @@
   <script src="minigames/mg_ancient_numerals.js"></script>
   <script src="minigames/mg_circle.js"></script>
   <script src="assets/rpg_world.js"></script>
+  <script src="assets/town_lobby.js"></script>
   <script src="assets/question_variants.js"></script>
   <script src="assets/engine.js"></script>
 </body>
