@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+echo "[pre-commit] Running P5-Math-Quest pre-commit testing & debugging gate..."
+python3 "$REPO_ROOT/tools/precommit_check.py"

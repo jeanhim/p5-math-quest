@@ -44,7 +44,11 @@
 ## 4. 版本控制與 Cloudflare 自動發佈流程
 - 本專案的 GitHub 遠端儲存庫（`origin`：`jeanhim/p5-math-quest` 的 `main` 分支）連結 **Cloudflare** 自動部署（專案 `p5-math-quest`）。
 - **Netlify 已停用：** 根目錄 `netlify.toml` 設有 `ignore = "exit 0"`，Netlify 會略過所有建置，Agent 不再需要（亦不應）為 Netlify 作任何發佈或驗證；切勿刪除 `netlify.toml`，除非使用者明確要求重新啟用 Netlify。
-- 每當新增數學課題卡帶、修改題庫或更新介面後，只要使用者指示「發佈」、「上傳」或「更新網站」，Agent 必須自動在終端機執行 `git add .`、`git commit -m "更新內容簡述"` 及 `git push origin main`（如直接推送 `main` 被拒，則推送功能分支並開 Pull Request）；合併至 `origin/main` 即會觸發 Cloudflare 即時更新（專案維持純靜態根目錄 `/` 結構，無需額外建置步驟）。
+- **Commit 前強制測試與除錯閘門（Pre-Commit Testing & Debugging Gate）：**
+  - 每次執行 `git commit` 及 `git push` 前，Agent **必須**先執行 `python3 tools/precommit_check.py` 完成全套自動測試（涵蓋 JS 語法檢查、`index.html` 本機資源引用檢查、課題／總評估 JSON 結構與答案一致性及 fallback bundle 同步檢查、動態變題引擎壓力測試，以及本機伺服器＋Playwright iPad E2E 巡檢 `qa_check.py --no-report`）。
+  - 若任何一關失敗（語法錯誤、資源 404、結構／Bundle 不同步、Console／Page 錯誤或互動失敗），Agent **必須**先定位並除錯修復，重新執行 `python3 tools/precommit_check.py` 直至所有關卡通過（exit code `0`）。
+  - **嚴禁**在測試未通過前 commit／push，亦嚴禁使用 `--no-verify` 略過 `.githooks/pre-commit`。新環境可執行 `git config core.hooksPath .githooks` 啟用本機 Git hook。
+- 每當新增數學課題卡帶、修改題庫或更新介面後，只要使用者指示「發佈」、「上傳」或「更新網站」，Agent 必須先完成上述測試與除錯閘門並確認全部通過，再自動在終端機執行 `git add .`、`git commit -m "更新內容簡述"` 及 `git push origin main`（如直接推送 `main` 被拒，則推送功能分支並開 Pull Request）；合併至 `origin/main` 即會觸發 Cloudflare 即時更新（專案維持純靜態根目錄 `/` 結構，無需額外建置步驟）。
 
 ## 5. 自動化 QA 巡檢與雙 Agent 修復閉環
 - **分工機制：** 本專案設有「QA 測試腳本（負責定時巡檢線上網址）」與「主開發 Agent（負責修復錯誤與更新網站）」，雙方透過根目錄的 `BUG_REPORT.md` 交接。
