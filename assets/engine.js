@@ -1165,6 +1165,7 @@
     if (window.P5TownLobby) {
       window.P5TownLobby.syncState(getTownSnapshot());
     }
+    syncTownCompassUI();
   }
 
   function renderQuestTracker(activeMain) {
@@ -5489,8 +5490,15 @@
   }
 
   // =========================================================================
-  // 14. 2D 勇者冒險小鎮整合橋接（assets/town_lobby.js）
+  // 14. 2D 五方元素冒險世界整合橋接（assets/town_lobby.js）
   // =========================================================================
+  const ELEMENT_ZONE_META = [
+    { mapId: "east", semester: "sem1_a", dirLabel: "東・木", elementName: "木屬性", elementIcon: "🌿", bookShort: "上A", examId: "exam_sem1_a", badgeCls: "bg-emerald-100 text-emerald-900" },
+    { mapId: "south", semester: "sem1_b", dirLabel: "南・火", elementName: "火屬性", elementIcon: "🔥", bookShort: "上B", examId: "exam_sem1_b", badgeCls: "bg-orange-100 text-orange-900" },
+    { mapId: "north", semester: "sem2_a", dirLabel: "北・水", elementName: "水屬性", elementIcon: "💧", bookShort: "下A", examId: "exam_sem2_a", badgeCls: "bg-sky-100 text-sky-900" },
+    { mapId: "west", semester: "sem2_b", dirLabel: "西・金", elementName: "金屬性", elementIcon: "⚙️", bookShort: "下B", examId: "exam_sem2_b", badgeCls: "bg-amber-100 text-amber-900" }
+  ];
+
   function getActiveQuestLabel(active) {
     if (!active) return "";
     if (active.type === "exam") {
@@ -5523,8 +5531,65 @@
     const bag = userSave.rpg.bag || {};
     const bagCount =
       (Number(bag.extraFiftyFifty) || 0) + (Number(bag.extraShield) || 0) + (Number(bag.coinBoost) || 0);
+    const strictMode = Boolean(userSave.rpg.strictMode);
     const activeQuest = getActiveMainQuest();
     const activeQuestTitle = getActiveQuestLabel(activeQuest);
+
+    const units = {};
+    CURRICULUM_ROADMAP.forEach((u) => {
+      const unlocked = u.status === "unlocked" && Boolean(u.topicId);
+      const playCheck = unlocked ? isUnitPlayableInMode(u) : { playable: false, reason: "籌備中" };
+      const stars = unlocked ? Number(userSave.stars && userSave.stars[u.topicId]) || 0 : 0;
+      const lore = window.P5RpgWorld && window.P5RpgWorld.STAGE_LORE ? window.P5RpgWorld.STAGE_LORE[u.id] : null;
+      const buff = unlocked && window.P5RpgWorld
+        ? window.P5RpgWorld.getTopicSideQuestBuff(u.topicId, userSave)
+        : { level: 0, cleared: 0, total: 0 };
+      units[u.id] = {
+        id: u.id,
+        topicId: u.topicId || null,
+        unitTitle: u.unitTitle,
+        placeName: (lore && lore.placeName) || u.unitTitle,
+        icon: u.icon,
+        unlocked,
+        playable: playCheck.playable,
+        stars,
+        cleared: stars >= 1,
+        buffLevel: buff.level || 0,
+        gamesCount: buff.total || 0,
+        clearedGamesCount: buff.cleared || 0
+      };
+    });
+
+    const zones = {};
+    ELEMENT_ZONE_META.forEach((zm) => {
+      const coreUnits = CURRICULUM_ROADMAP.filter((u) => !u.isBonus && u.semester === zm.semester);
+      const coreStates = coreUnits.map((u) => units[u.id]).filter(Boolean);
+      const litCrystals = coreStates.filter((cs) => cs.cleared).length;
+      const totalCrystals = coreUnits.length || 3;
+      const allLit = litCrystals >= totalCrystals;
+      const hasExam = examsData.some((e) => e.examId === zm.examId);
+      const saved = (userSave.assessments && userSave.assessments[zm.examId]) || null;
+      const bestScore = saved ? Number(saved.bestScore) || 0 : null;
+      const bossCleared = bestScore !== null && bestScore >= 60;
+      zones[zm.mapId] = {
+        mapId: zm.mapId,
+        semester: zm.semester,
+        dirLabel: zm.dirLabel,
+        elementName: zm.elementName,
+        elementIcon: zm.elementIcon,
+        bookShort: zm.bookShort,
+        examId: zm.examId,
+        badgeCls: zm.badgeCls,
+        coreUnitIds: coreUnits.map((u) => u.id),
+        litCrystals,
+        totalCrystals,
+        allLit,
+        hasExam,
+        bestScore,
+        bossCleared,
+        canChallengeBoss: hasExam && (allLit || !strictMode)
+      };
+    });
 
     return {
       heroIcon: profile.icon,
@@ -5541,14 +5606,191 @@
       clearedExamsCount,
       totalExamsCount: availableExams.length,
       bagCount,
+      strictMode,
       activeQuest: activeQuest && !activeQuest.allCleared ? activeQuest : null,
-      activeQuestTitle: activeQuest && !activeQuest.allCleared ? activeQuestTitle : ""
+      activeQuestTitle: activeQuest && !activeQuest.allCleared ? activeQuestTitle : "",
+      units,
+      zones
     };
+  }
+
+  function syncTownCompassUI(mapId) {
+    const activeId = mapId || (window.P5TownLobby ? window.P5TownLobby.getState().currentMap : "center");
+    const snap = getTownSnapshot();
+    const backBtn = document.getElementById("townBackCenterBtn");
+    if (backBtn) backBtn.classList.toggle("hidden", activeId === "center");
+
+    document.querySelectorAll("[data-town-map]").forEach((btn) => {
+      const m = btn.getAttribute("data-town-map");
+      btn.classList.toggle("active", m === activeId);
+      if (m === "center") {
+        btn.textContent = "🏠 中央主鎮";
+      } else {
+        const z = snap.zones[m];
+        if (z) {
+          const tail = z.bossCleared ? "👑" : `${z.litCrystals}/${z.totalCrystals}`;
+          btn.textContent = `${z.elementIcon} ${z.dirLabel} ${tail}`;
+        }
+      }
+    });
+  }
+
+  function switchTownMap(mapId) {
+    closeTownNpcBubble();
+    if (window.P5TownLobby && typeof window.P5TownLobby.switchMap === "function") {
+      window.P5TownLobby.switchMap(mapId);
+    }
+    syncTownCompassUI(mapId);
   }
 
   function closeTownFacilityModal() {
     const modal = document.getElementById("townFacilityModal");
     if (modal) modal.classList.add("hidden");
+  }
+
+  function openTownUnitModal(unitId) {
+    const modal = document.getElementById("townFacilityModal");
+    if (!modal) return;
+    closeTownNpcBubble();
+    const unit = CURRICULUM_ROADMAP.find((u) => u.id === unitId);
+    if (!unit) return;
+    const lore = window.P5RpgWorld && window.P5RpgWorld.STAGE_LORE ? window.P5RpgWorld.STAGE_LORE[unit.id] : null;
+    const snap = getTownSnapshot();
+    const uState = snap.units[unit.id] || {};
+    const unlocked = Boolean(uState.unlocked);
+    const playCheck = unlocked ? isUnitPlayableInMode(unit) : { playable: false, reason: "老師正在為你打造呢個課題嘅秘笈、怪獸同小遊戲，敬請期待！" };
+    const zm = ELEMENT_ZONE_META.find((z) => z.semester === unit.semester);
+
+    document.getElementById("townFacilityBadge").textContent = zm
+      ? `${zm.elementIcon} ${zm.elementName}據點 · ${unit.semesterLabel}`
+      : `📍 ${unit.semesterLabel}`;
+    document.getElementById("townFacilityBadge").className = `px-2.5 py-0.5 rounded-full text-[11px] font-black ${zm ? zm.badgeCls : "bg-indigo-100 text-indigo-900"}`;
+    document.getElementById("townFacilityTitle").textContent = `${unit.icon} ${lore ? lore.placeName : unit.unitTitle}`;
+    document.getElementById("townFacilitySubtitle").textContent = `${unit.unitTitle}｜${unit.subtitle || ""}`;
+
+    const starsHtml = unlocked
+      ? `<span class="px-3 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-xs font-black">${"★".repeat(uState.stars || 0)}${"☆".repeat(3 - (uState.stars || 0))}${(uState.stars || 0) >= 1 ? " · 已解鎖無限變題" : ""}</span>`
+      : `<span class="px-3 py-1 rounded-full bg-slate-100 border border-slate-300 text-slate-600 text-xs font-black">🔒 尚未開放</span>`;
+
+    const buffHtml = unlocked && uState.gamesCount > 0
+      ? `<span class="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-black">📜 副任應援 Lv.${uState.buffLevel}（${uState.clearedGamesCount}/${uState.gamesCount}）</span>`
+      : "";
+
+    const loreHtml = lore
+      ? `<div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-start gap-2.5">
+           <span class="text-2xl shrink-0">${lore.npcIcon}</span>
+           <div class="text-xs sm:text-sm font-bold text-slate-700 leading-relaxed">
+             <span class="font-black text-indigo-900">${escapeHtml(lore.npcName)}：</span>「${escapeHtml(lore.preBattleLine)}」
+           </div>
+         </div>`
+      : "";
+
+    const actionsHtml = unlocked
+      ? `<div class="flex flex-wrap gap-2.5 pt-1">
+           <button type="button" ${playCheck.playable ? `onclick="closeTownFacilityModal(); prepareTopic('${escapeHtml(unit.topicId)}')"` : "disabled"}
+             class="flex-1 py-3 px-4 rounded-2xl font-black text-sm ${
+               playCheck.playable
+                 ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white btn-3d"
+                 : "bg-slate-200 text-slate-500"
+             }">
+             ${playCheck.playable ? ((uState.stars || 0) >= 1 ? "🎲 無限變題再戰主線" : "⚔️ 開始主線副本") : "🔒 先通關上一關"}
+           </button>
+           ${
+             uState.gamesCount > 0
+               ? `<button type="button" onclick="closeTownFacilityModal(); openMiniGameHub('${escapeHtml(unit.topicId)}')"
+                    class="py-3 px-4 rounded-2xl bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 font-black text-sm">
+                    🎮 小遊戲熱身（${uState.clearedGamesCount}/${uState.gamesCount}）
+                  </button>`
+               : ""
+           }
+           <button type="button" onclick="closeTownFacilityModal(); openCheatSheetForTopic('${escapeHtml(unit.topicId)}', true)"
+             class="py-3 px-4 rounded-2xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 font-black text-sm">
+             📖 溫習秘笈
+           </button>
+         </div>`
+      : `<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-600">
+           ${escapeHtml(playCheck.reason)}
+         </div>`;
+
+    document.getElementById("townFacilityBody").innerHTML = `
+      <div class="flex flex-wrap items-center gap-2">${starsHtml}${buffHtml}</div>
+      ${loreHtml}
+      ${actionsHtml}
+    `;
+    modal.classList.remove("hidden");
+  }
+
+  function openTownElementBossModal(examId) {
+    const modal = document.getElementById("townFacilityModal");
+    if (!modal) return;
+    closeTownNpcBubble();
+    const meta = BOOK_ASSESSMENTS.find((e) => e.examId === examId);
+    const zm = ELEMENT_ZONE_META.find((z) => z.examId === examId);
+    if (!meta || !zm) return;
+    const snap = getTownSnapshot();
+    const z = snap.zones[zm.mapId];
+
+    document.getElementById("townFacilityBadge").textContent = `${zm.elementIcon} ${zm.elementName}守護祭壇 · ${meta.semesterLabel}`;
+    document.getElementById("townFacilityBadge").className = `px-2.5 py-0.5 rounded-full text-[11px] font-black ${zm.badgeCls}`;
+    document.getElementById("townFacilityTitle").textContent = `${meta.bossIcon} ${meta.bossName}`;
+    document.getElementById("townFacilitySubtitle").textContent = `${meta.title}（${meta.subtitle}）`;
+
+    const crystalCards = z.coreUnitIds.map((uid) => {
+      const u = snap.units[uid] || {};
+      const lit = Boolean(u.cleared);
+      return `
+        <div class="town-crystal-card ${lit ? "is-lit" : ""}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-xl shrink-0">${lit ? zm.elementIcon : "⚪"}</span>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-black text-slate-900 truncate">${escapeHtml(u.unitTitle || uid)}</div>
+              <div class="text-[11px] font-bold ${lit ? "text-emerald-700" : "text-slate-500"}">
+                ${lit ? `✅ 已點亮（${"★".repeat(u.stars || 0)}）` : u.unlocked ? "⬜ 未點亮（至少通關拎 1 星）" : "🔒 課題籌備中"}
+              </div>
+            </div>
+          </div>
+          ${
+            !lit && u.unlocked && u.topicId
+              ? `<button type="button" onclick="closeTownFacilityModal(); prepareTopic('${escapeHtml(u.topicId)}')"
+                   class="px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-black text-xs shrink-0">
+                   前往 →
+                 </button>`
+              : ""
+          }
+        </div>
+      `;
+    }).join("");
+
+    let actionBtnHtml = "";
+    let hintNote = "";
+    if (!z.hasExam) {
+      actionBtnHtml = `<button type="button" disabled class="w-full py-3 rounded-2xl bg-slate-200 text-slate-500 font-black text-sm">🔒 本冊小 BOSS 評估籌備中（須先開放全部 3 個核心單元）</button>`;
+    } else if (z.allLit) {
+      const btnText = z.bestScore !== null && z.bestScore >= 60
+        ? `🎲 變題再戰 ${meta.bossName}（最高 ${z.bestScore} 分）`
+        : `👑 封印已解除！攻略 ${meta.bossName}（15 題）`;
+      actionBtnHtml = `<button type="button" onclick="closeTownFacilityModal(); startBookAssessment('${escapeHtml(examId)}')"
+        class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-sm sm:text-base btn-3d">${btnText}</button>`;
+    } else if (snap.strictMode) {
+      actionBtnHtml = `<button type="button" disabled class="w-full py-3 rounded-2xl bg-slate-200 text-slate-500 font-black text-sm">🔒 嚴格闖關：須先點亮全部 3 顆屬性水晶 (${z.litCrystals}/${z.totalCrystals})</button>`;
+      hintNote = `<p class="text-xs font-bold text-rose-700 text-center">提示：可先通關上方未點亮課題，或於主畫面切換至「🔓 自由冒險」提早挑戰！</p>`;
+    } else {
+      actionBtnHtml = `<button type="button" onclick="closeTownFacilityModal(); startBookAssessment('${escapeHtml(examId)}')"
+        class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-sm sm:text-base btn-3d">🔓 自由冒險模式：提早挑戰小 BOSS（水晶 ${z.litCrystals}/${z.totalCrystals}）</button>`;
+      hintNote = `<p class="text-xs font-bold text-amber-800 text-center">建議先點亮全部 3 顆屬性水晶再攻略，贏面會更高！</p>`;
+    }
+
+    document.getElementById("townFacilityBody").innerHTML = `
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="text-xs sm:text-sm font-black text-slate-800">💎 屬性封印水晶進度</div>
+          <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 text-xs font-black">${z.litCrystals} / ${z.totalCrystals} 顆已點亮</span>
+        </div>
+        ${crystalCards}
+      </div>
+      <div class="space-y-2 pt-2">${actionBtnHtml}${hintNote}</div>
+    `;
+    modal.classList.remove("hidden");
   }
 
   function openTownPortalModal() {
@@ -5605,34 +5847,34 @@
     const modal = document.getElementById("townFacilityModal");
     if (!modal) return;
     closeTownNpcBubble();
-    document.getElementById("townFacilityBadge").textContent = "👑 小 BOSS 競技場";
+    const snap = getTownSnapshot();
+    document.getElementById("townFacilityBadge").textContent = "👑 四方屬性小 BOSS 殿堂";
     document.getElementById("townFacilityBadge").className = "px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-900 text-[11px] font-black";
-    document.getElementById("townFacilityTitle").textContent = "冊別綜合總評估殿堂";
-    document.getElementById("townFacilitySubtitle").textContent = "每份評估 15 題，完成後即時生成六角能力雷達圖！";
+    document.getElementById("townFacilityTitle").textContent = "金・木・水・火守關小 BOSS";
+    document.getElementById("townFacilitySubtitle").textContent = "點亮各區 3 顆屬性水晶，解封 15 題雷達圖總評估！";
 
     const cardsHtml = BOOK_ASSESSMENTS.map((meta) => {
-      const hasExam = examsData.some((e) => e.examId === meta.examId);
-      const saved = (userSave.assessments && userSave.assessments[meta.examId]) || null;
-      const best = saved ? Number(saved.bestScore) || 0 : null;
+      const zm = ELEMENT_ZONE_META.find((e) => e.examId === meta.examId);
+      const z = zm ? snap.zones[zm.mapId] : { litCrystals: 0, totalCrystals: 3, hasExam: false };
       return `
-        <div class="p-4 rounded-2xl border-2 ${hasExam ? "bg-orange-50/50 border-orange-200" : "bg-slate-50 border-slate-200 opacity-65"} flex flex-col justify-between gap-3">
+        <div class="p-4 rounded-2xl border-2 ${z.hasExam ? "bg-orange-50/50 border-orange-200" : "bg-slate-50 border-slate-200 opacity-65"} flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-center justify-between gap-2">
               <span class="text-3xl">${meta.bossIcon}</span>
               <span class="px-2.5 py-0.5 rounded-full bg-white border border-orange-200 text-orange-900 text-xs font-black">
-                ${hasExam ? (best !== null ? `最高 ${best} 分` : "尚未挑戰") : "籌備中"}
+                ${zm ? `${zm.elementIcon} ${z.litCrystals}/${z.totalCrystals}` : ""}
               </span>
             </div>
             <div class="text-base font-black text-slate-900 mt-2">${escapeHtml(meta.title)}</div>
             <div class="text-xs font-bold text-slate-600 mt-0.5">${escapeHtml(meta.subtitle)}</div>
           </div>
-          <button type="button" ${hasExam ? `onclick="closeTownFacilityModal(); startBookAssessment('${escapeHtml(meta.examId)}')"` : "disabled"}
+          <button type="button" onclick="openTownElementBossModal('${escapeHtml(meta.examId)}')"
             class="w-full py-2.5 rounded-2xl font-black text-sm ${
-              hasExam
+              z.hasExam
                 ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white btn-3d"
                 : "bg-slate-200 text-slate-500"
             }">
-            ${hasExam ? (best !== null && best >= 60 ? "🎲 變題再戰小 BOSS" : "⚔️ 挑戰小 BOSS") : "🔒 尚未解鎖"}
+            ${zm ? `前往檢視${zm.elementName}封印` : "檢視"}
           </button>
         </div>
       `;
@@ -5670,16 +5912,20 @@
     const textEl = document.getElementById("townNpcBubbleText");
     if (!bubble || !textEl) return;
     const s = getTownSnapshot();
+    const zSummary = ELEMENT_ZONE_META.map((zm) => {
+      const z = s.zones[zm.mapId];
+      return `${zm.elementIcon}${z ? `${z.litCrystals}/${z.totalCrystals}` : "0/3"}`;
+    }).join("・");
     const lines = [
-      `哈囉 Lv.${s.level} 勇者！目前你已通關 ${s.clearedTopicsCount}/${s.unlockedTopicsCount} 課主線，同 ${s.clearedGamesCount}/${s.totalGamesCount} 款副任小遊戲！`
+      `哈囉 Lv.${s.level} 勇者！四方屬性水晶：${zSummary}（東木上A・南火上B・北水下A・西金下B）！`
     ];
     if (s.mistakesCount > 0) {
-      lines.push(`🩺 左下角「復仇急症室」有 ${s.mistakesCount} 隻錯題怪獸等你用變題打敗！`);
+      lines.push(`🩺 左下「復仇急症室」有 ${s.mistakesCount} 隻錯題怪獸待復仇！`);
     }
     if (s.activeQuestTitle) {
-      lines.push(`建議下一站去北面「主線傳送門」挑戰《${s.activeQuestTitle}》！`);
+      lines.push(`推薦下一站：《${s.activeQuestTitle}》！`);
     } else {
-      lines.push("你已經好勁啦！試下重玩已通關課題，體驗「🎲 無限變題特訓」啦！");
+      lines.push("試下重玩已通關課題，體驗「🎲 無限變題特訓」啦！");
     }
     textEl.textContent = lines.join(" ");
     bubble.classList.remove("hidden");
@@ -5698,27 +5944,31 @@
     }
   }
 
-  function handleTownInteract(buildingId) {
-    if (!buildingId) return;
-    if (buildingId === "portal") {
+  function handleTownInteract(targetId) {
+    if (!targetId) return;
+    if (targetId.startsWith("unit:")) {
+      openTownUnitModal(targetId.slice(5));
+    } else if (targetId.startsWith("boss:")) {
+      openTownElementBossModal(targetId.slice(5));
+    } else if (targetId === "portal") {
       openTownPortalModal();
-    } else if (buildingId === "guild") {
+    } else if (targetId === "guild") {
       closeTownNpcBubble();
       setHubTab("sidequests");
       const panel = document.getElementById("hubSideQuestsPanel");
       if (panel && typeof panel.scrollIntoView === "function") {
         panel.scrollIntoView({ behavior: "smooth", block: "start" });
       }
-    } else if (buildingId === "boss") {
+    } else if (targetId === "boss") {
       openTownBossModal();
-    } else if (buildingId === "shop") {
+    } else if (targetId === "shop") {
       closeTownNpcBubble();
       setHubTab("shop");
       const panel = document.getElementById("hubShopPanel");
       if (panel && typeof panel.scrollIntoView === "function") {
         panel.scrollIntoView({ behavior: "smooth", block: "start" });
       }
-    } else if (buildingId === "clinic") {
+    } else if (targetId === "clinic") {
       closeTownNpcBubble();
       if (getValidMistakeQuestions().length > 0) {
         startMistakeClinic();
@@ -5726,9 +5976,9 @@
         playTone("win");
         showToast("🎉 復仇急症室清空晒啦！目前 0 隻錯題怪獸，繼續保持！");
       }
-    } else if (buildingId === "library") {
+    } else if (targetId === "library") {
       openTownLibraryModal();
-    } else if (buildingId === "npc_oliver") {
+    } else if (targetId === "npc_oliver") {
       openTownNpcBubble();
     }
   }
@@ -5804,8 +6054,11 @@
   window.confirmRestoreSaveCode = confirmRestoreSaveCode;
   window.cancelRestoreSaveCode = cancelRestoreSaveCode;
   window.handleTownInteract = handleTownInteract;
+  window.switchTownMap = switchTownMap;
   window.openTownPortalModal = openTownPortalModal;
   window.openTownBossModal = openTownBossModal;
+  window.openTownUnitModal = openTownUnitModal;
+  window.openTownElementBossModal = openTownElementBossModal;
   window.openTownLibraryModal = openTownLibraryModal;
   window.closeTownFacilityModal = closeTownFacilityModal;
   window.openTownNpcBubble = openTownNpcBubble;
@@ -5821,8 +6074,10 @@
       window.P5TownLobby.init({
         canvasId: "rpgTownCanvas",
         onInteract: handleTownInteract,
+        onMapChange: syncTownCompassUI,
         getSnapshot: getTownSnapshot
       });
     }
+    syncTownCompassUI("center");
   });
 })();

@@ -1317,3 +1317,54 @@ button {
   flex: 1;
   min-width: 220px;
 }
+
+.town-map-compass {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.town-map-btn {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 2px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #1E293B;
+  font-size: 12px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.town-map-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.1);
+}
+
+.town-map-btn.active {
+  background: #1E293B;
+  color: #FDE047;
+  border-color: #F59E0B;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.24);
+}
+
+.town-crystal-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 2px solid #E2E8F0;
+  background: #F8FAFC;
+}
+
+.town-crystal-card.is-lit {
+  border-color: #34D399;
+  background: #ECFDF5;
+}
