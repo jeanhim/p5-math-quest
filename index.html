@@ -154,45 +154,36 @@
 
       <!-- ========== 2D 繪本風可移動勇者冒險小鎮 ========== -->
       <div id="hubTownStageWrap" class="town-stage-shell rounded-3xl p-4 sm:p-5 space-y-3">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div class="flex flex-col gap-2.5">
           <div>
             <h3 class="text-base sm:text-lg font-black text-emerald-900 flex items-center gap-1.5">
-              <span>🏘️</span> 數學王國 · 勇者冒險小鎮（2D 自由探索）
+              <span>🌍</span> 數學王國 · 五方元素冒險世界（5 幅連通地圖）
             </h3>
             <p class="text-xs font-bold text-slate-600">
-              👆 點擊地面或建築即行過去 ｜ 🕹️ iPad 觸控方向掣 ／ 電腦 WASD 移動 ｜ ⚡ 行近建築觸發任務與小遊戲
+              👆 點擊地面／建築或行去地圖上下左右邊界，即可切換「金・木・水・火」四大屬性領地並解封小 BOSS！
             </p>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('portal', true)"
-              class="town-building-pill px-2.5 py-1 rounded-full bg-purple-100 border border-purple-300 text-purple-900 text-xs font-black">
-              ⚔️ 主線
+          <div id="townMapCompass" class="town-map-compass" aria-label="五幅元素地圖快速切換">
+            <button type="button" data-town-map="center" onclick="switchTownMap('center')" class="town-map-btn active">
+              🏠 中央主鎮
             </button>
-            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('guild', true)"
-              class="town-building-pill px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-black">
-              📜 公會
+            <button type="button" data-town-map="east" onclick="switchTownMap('east')" class="town-map-btn">
+              🌿 東・木（上A）
             </button>
-            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('boss', true)"
-              class="town-building-pill px-2.5 py-1 rounded-full bg-orange-100 border border-orange-300 text-orange-900 text-xs font-black">
-              👑 BOSS
+            <button type="button" data-town-map="south" onclick="switchTownMap('south')" class="town-map-btn">
+              🔥 南・火（上B）
             </button>
-            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('shop', true)"
-              class="town-building-pill px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-black">
-              🎒 商店
+            <button type="button" data-town-map="north" onclick="switchTownMap('north')" class="town-map-btn">
+              💧 北・水（下A）
             </button>
-            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('clinic', true)"
-              class="town-building-pill px-2.5 py-1 rounded-full bg-rose-100 border border-rose-300 text-rose-900 text-xs font-black">
-              🩺 急症室
-            </button>
-            <button type="button" onclick="window.P5TownLobby && P5TownLobby.walkToBuilding('library', true)"
-              class="town-building-pill px-2.5 py-1 rounded-full bg-sky-100 border border-sky-300 text-sky-900 text-xs font-black">
-              🎨 秘笈
+            <button type="button" data-town-map="west" onclick="switchTownMap('west')" class="town-map-btn">
+              ⚙️ 西・金（下B）
             </button>
           </div>
         </div>
 
         <div class="town-canvas-wrap">
-          <canvas id="rpgTownCanvas" aria-label="2D 可移動勇者冒險小鎮地圖"></canvas>
+          <canvas id="rpgTownCanvas" aria-label="2D 五方元素可移動勇者冒險地圖"></canvas>
 
           <!-- 奧利導師對話氣泡（點擊導師後彈出） -->
           <div id="townNpcBubble" class="hidden town-npc-bubble bg-white rounded-3xl border-2 border-indigo-300 p-4 space-y-2.5">
@@ -220,7 +211,7 @@
           </div>
         </div>
 
-        <!-- 獨立無遮擋操作列：iPad 觸控方向掣 ＋ 目前位置 ＋ 互動按鈕 -->
+        <!-- 獨立無遮擋操作列：iPad 觸控方向掣 ＋ 返回主鎮 ＋ 目前位置 ＋ 互動按鈕 -->
         <div class="town-control-bar">
           <div class="town-dpad-grid" aria-label="角色移動方向鍵">
             <div></div>
@@ -232,13 +223,17 @@
           </div>
 
           <div class="town-control-right">
+            <button type="button" id="townBackCenterBtn" onclick="switchTownMap('center')"
+              class="hidden px-3.5 py-2 rounded-full bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 text-amber-900 text-xs sm:text-sm font-black transition">
+              🏠 返回中央主鎮
+            </button>
             <div id="townLocationBadge"
               class="px-3.5 py-2 rounded-full bg-emerald-50 border-2 border-emerald-300 text-emerald-900 text-xs sm:text-sm font-black">
-              📍 中央噴泉廣場
+              🏠 中央主鎮
             </div>
             <button type="button" id="townActionBtn" onclick="window.P5TownLobby && P5TownLobby.triggerNearby()" disabled
               class="town-action-btn">
-              🚶 行近建築觸發互動
+              🚶 行近建築或邊界傳送門
             </button>
           </div>
         </div>
